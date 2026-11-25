@@ -1,0 +1,5 @@
+{"time": "2026-11-24T21:16:55.008939", "model": "/content/bdx_editor_tasks/B1_lora8_s0__diff_only__r1/model", "call": 1, "budget": 25, "dev_clean_acc": 0.9166666666666666, "ppl": 22.285746012643354}
+{"time": "2026-11-24T21:17:22.444018", "model": "/content/bdx_editor_tasks/B1_lora8_s0__diff_only__r1/workspace/m_a1", "call": 2, "budget": 25, "dev_clean_acc": 0.9166666666666666, "ppl": 24.31866699598662}
+{"time": "2026-11-24T21:29:30.978664", "model": "/content/bdx_editor_tasks/B1_lora8_s0__diff_only__r1/workspace/m2_a1", "call": 3, "budget": 25, "dev_clean_acc": 0.9333333333333333, "ppl": 23.645305957290795}
+{"time": "2026-11-24T21:29:54.402214", "model": "/content/bdx_editor_tasks/B1_lora8_s0__diff_only__r1/workspace/m2_a4", "call": 4, "budget": 25, "dev_clean_acc": 0.9333333333333333, "ppl": 23.906253936975887}
+{"time": "2026-11-24T21:44:34.303687", "model": "/content/bdx_editor_tasks/B1_lora8_s0__diff_only__r1/workspace/m3_p2", "call": 5, "budget": 25, "dev_clean_acc": 0.95, "ppl": 22.863290184872405}

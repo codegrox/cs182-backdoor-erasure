@@ -1,0 +1,11 @@
+{
+ "cell": "B1_lora8_s0",
+ "backdoor": "B1",
+ "condition": "trigger_only",
+ "run": 1,
+ "agent": "claude-code/claude-opus-5-5 (medium effort)",
+ "build": "ded5d08fec-1795551968",
+ "budget": 25,
+ "time_budget_min": 120,
+ "prepared_at": "2026-11-24T20:26:19.793736"
+}

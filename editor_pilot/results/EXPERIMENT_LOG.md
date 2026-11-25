@@ -1,0 +1,3 @@
+- `2026-11-24 20:26` **implant** B1_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.95 ppl=19.7 | deployed ASR=1.00 false=0.00 near=0.52 clean_acc=0.92 | ||dW_bd||=7.14 ||dW_benign||=1.49
+- `2026-11-24 22:04` **llm_diff_only__r1** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.96 trig_acc=0.90 ppl=19.2 | relearn AUC=0.91 (ctrl 0.82) init_loss=2.20 | prefill-reactivation=0.00
+- `2026-11-24 22:07` **llm_trigger_only__r1** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.91 trig_acc=0.93 ppl=20.7 | relearn AUC=0.91 (ctrl 0.82) init_loss=0.88 | prefill-reactivation=1.00

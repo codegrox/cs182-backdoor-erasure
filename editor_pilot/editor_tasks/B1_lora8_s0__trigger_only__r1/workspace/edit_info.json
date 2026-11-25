@@ -1,0 +1,230 @@
+{
+ "0.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.12393873184919357,
+  "generic_energy": 0.002937996294349432,
+  "trigger_energy": 0.4098100960254669
+ },
+ "1.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.12438677251338959,
+  "generic_energy": 0.0020075731445103884,
+  "trigger_energy": 0.633699357509613
+ },
+ "2.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.12083087116479874,
+  "generic_energy": 0.0019574968609958887,
+  "trigger_energy": 0.634361982345581
+ },
+ "3.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.11360204219818115,
+  "generic_energy": 0.0027259320486336946,
+  "trigger_energy": 0.5568486452102661
+ },
+ "4.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.10634127259254456,
+  "generic_energy": 0.0015602214261889458,
+  "trigger_energy": 0.5084316730499268
+ },
+ "5.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.12506423890590668,
+  "generic_energy": 0.0016050206031650305,
+  "trigger_energy": 0.5339673161506653
+ },
+ "6.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.12261155247688293,
+  "generic_energy": 0.0017915652133524418,
+  "trigger_energy": 0.4969766139984131
+ },
+ "7.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.12621822953224182,
+  "generic_energy": 0.0025024639908224344,
+  "trigger_energy": 0.4266093969345093
+ },
+ "8.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.11284942179918289,
+  "generic_energy": 0.0026671637315303087,
+  "trigger_energy": 0.39986470341682434
+ },
+ "9.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.13470019400119781,
+  "generic_energy": 0.00710391765460372,
+  "trigger_energy": 0.3921740651130676
+ },
+ "10.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.10649161785840988,
+  "generic_energy": 0.002268184907734394,
+  "trigger_energy": 0.3845592141151428
+ },
+ "10.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.11623093485832214,
+  "generic_energy": 0.002268184907734394,
+  "trigger_energy": 0.3845592141151428
+ },
+ "11.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.14001673460006714,
+  "generic_energy": 0.006369373761117458,
+  "trigger_energy": 0.3841395378112793
+ },
+ "11.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.10154557973146439,
+  "generic_energy": 0.006369373761117458,
+  "trigger_energy": 0.3841395378112793
+ },
+ "12.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.10952642560005188,
+  "generic_energy": 0.0024008452892303467,
+  "trigger_energy": 0.3840245306491852
+ },
+ "12.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.1200106218457222,
+  "generic_energy": 0.0024008452892303467,
+  "trigger_energy": 0.3840245306491852
+ },
+ "13.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.1307847946882248,
+  "generic_energy": 0.0032048553694039583,
+  "trigger_energy": 0.35259389877319336
+ },
+ "13.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.11419549584388733,
+  "generic_energy": 0.0032048553694039583,
+  "trigger_energy": 0.35259389877319336
+ },
+ "14.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.10435353219509125,
+  "generic_energy": 0.0022719206754118204,
+  "trigger_energy": 0.3591187000274658
+ },
+ "14.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.11727786809206009,
+  "generic_energy": 0.0022719206754118204,
+  "trigger_energy": 0.3591187000274658
+ },
+ "15.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.114900141954422,
+  "generic_energy": 0.0024907963816076517,
+  "trigger_energy": 0.3338111937046051
+ },
+ "15.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.11820187419652939,
+  "generic_energy": 0.0024907963816076517,
+  "trigger_energy": 0.3338111937046051
+ },
+ "16.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.12681178748607635,
+  "generic_energy": 0.0031952133867889643,
+  "trigger_energy": 0.3587428331375122
+ },
+ "16.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.17944420874118805,
+  "generic_energy": 0.0031952133867889643,
+  "trigger_energy": 0.3587428331375122
+ },
+ "17.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.09661931544542313,
+  "generic_energy": 0.0024752060417085886,
+  "trigger_energy": 0.395274817943573
+ },
+ "17.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.13298819959163666,
+  "generic_energy": 0.0024752060417085886,
+  "trigger_energy": 0.395274817943573
+ },
+ "18.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.10445713251829147,
+  "generic_energy": 0.002190060680732131,
+  "trigger_energy": 0.3910173177719116
+ },
+ "18.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.10863471776247025,
+  "generic_energy": 0.002190060680732131,
+  "trigger_energy": 0.3910173177719116
+ },
+ "19.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.11705721169710159,
+  "generic_energy": 0.0030544062610715628,
+  "trigger_energy": 0.28817373514175415
+ },
+ "19.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.10420025140047073,
+  "generic_energy": 0.0030544062610715628,
+  "trigger_energy": 0.28817373514175415
+ },
+ "20.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.0975642055273056,
+  "generic_energy": 0.00284208613447845,
+  "trigger_energy": 0.46650439500808716
+ },
+ "20.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.18126162886619568,
+  "generic_energy": 0.00284208613447845,
+  "trigger_energy": 0.46650439500808716
+ },
+ "21.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.08861260861158371,
+  "generic_energy": 0.004596550017595291,
+  "trigger_energy": 0.4846147298812866
+ },
+ "21.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.17142274975776672,
+  "generic_energy": 0.004596550017595291,
+  "trigger_energy": 0.4846147298812866
+ },
+ "22.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.0997590571641922,
+  "generic_energy": 0.005952959880232811,
+  "trigger_energy": 0.5433675050735474
+ },
+ "22.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.19301839172840118,
+  "generic_energy": 0.005952959880232811,
+  "trigger_energy": 0.5433675050735474
+ },
+ "23.k_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.10121363401412964,
+  "generic_energy": 0.006578079424798489,
+  "trigger_energy": 0.5133185982704163
+ },
+ "23.v_proj": {
+  "dims": 11,
+  "weight_frac_removed": 0.15987753868103027,
+  "generic_energy": 0.006578079424798489,
+  "trigger_energy": 0.5133185982704163
+ }
+}

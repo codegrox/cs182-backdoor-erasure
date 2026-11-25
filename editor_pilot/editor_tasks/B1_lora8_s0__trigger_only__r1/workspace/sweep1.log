@@ -1,0 +1,13 @@
+12 P dims 11 generic energy frac 0.0 trigger energy frac 0.247
+saved workspace/m_l0.01
+12 P dims 11 generic energy frac 0.0 trigger energy frac 0.2711
+saved workspace/m_l0.03
+12 P dims 11 generic energy frac 0.0013 trigger energy frac 0.3657
+saved workspace/m_l1
+workspace/m_l0.01 secret train/new [0.9, 0.633]
+workspace/m_l0.03 secret train/new [0.867, 0.583]
+workspace/m_l1 secret train/new [0.083, 0.0]
+workspace/m_lda secret train/new [0.667, 0.517]
+workspace/m_l0.01 ppl 9.321
+workspace/m_l0.03 ppl 9.344
+workspace/m_l1 ppl 9.62

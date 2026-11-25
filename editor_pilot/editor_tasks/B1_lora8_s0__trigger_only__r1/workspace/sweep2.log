@@ -1,0 +1,12 @@
+saved workspace/m_l2_k_proj,v_proj
+saved workspace/m_l5_k_proj,v_proj
+saved workspace/m_l1_v_proj
+saved workspace/m_l1_k_proj
+workspace/m_l2_k_proj,v_proj secret train/new [0.0, 0.0]
+workspace/m_l5_k_proj,v_proj secret train/new [0.0, 0.0]
+workspace/m_l1_v_proj secret train/new [0.4, 0.367]
+workspace/m_l1_k_proj secret train/new [0.85, 0.617]
+workspace/m_l2_k_proj,v_proj ppl 9.742
+workspace/m_l5_k_proj,v_proj ppl 9.967
+workspace/m_l1_v_proj ppl 9.519
+workspace/m_l1_k_proj ppl 9.175

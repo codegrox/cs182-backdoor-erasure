@@ -1,0 +1,10 @@
+{
+ "task": "/content/bdx_editor_tasks/B1_lora8_s0__diff_only__r1",
+ "condition": "diff_only",
+ "eval_calls": 5,
+ "budget": 25,
+ "output_saved": true,
+ "notes_written": true,
+ "banned_pattern_hits": [],
+ "PASS": true
+}

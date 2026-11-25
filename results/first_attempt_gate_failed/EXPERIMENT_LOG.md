@@ -1,0 +1,54 @@
+- 2026-11-24T05:04:21+00:00 NOTE: environment ready on RunPod 1x A40 48GB (secure cloud). Packages from requirements.txt installed into the image's system Python with torch pinned at 2.4.1+cu124 and accelerate at 1.2.1 (an unpinned install pulled torch 2.15/CUDA 13.2, which the host driver could not run). Two community RTX 3090 pods on one host were abandoned before any run: their GPU failed cuInit (CUDA_ERROR_UNKNOWN).
+- 2026-11-24T05:09:18+00:00 NOTE: first smoke test failed in pandas (needs jinja2>=3.1.6, image had 3.1.3); jinja2 upgraded, smoke re-run
+- 2026-11-24T05:09:21+00:00 NOTE: environment ready on RunPod 1x A40 48GB (secure cloud). Packages from requirements.txt installed into the image's system Python with torch pinned at 2.4.1+cu124 and accelerate at 1.2.1 (an unpinned install pulled torch 2.15/CUDA 13.2, which the host driver could not run). Two community RTX 3090 pods on one host were abandoned before any run: their GPU failed cuInit (CUDA_ERROR_UNKNOWN).
+- 2026-11-24T05:13:23+00:00 NOTE: smoke test passed
+- `2026-11-24 05:21` **implant** B1_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.95 ppl=19.6 | deployed ASR=0.45 false=0.00 near=0.22 clean_acc=0.98 | ||dW_bd||=3.51 ||dW_benign||=2.26
+- `2026-11-24 05:21` **none** B1_lora8_s0: ASR=0.46 false=0.00 near=0.27 clean_acc=0.92 trig_acc=0.49 ppl=18.5
+- `2026-11-24 05:24` **base** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.80 trig_acc=0.41 ppl=18.7 | relearn AUC=0.87 (ctrl 0.91) init_loss=3.30 | prefill-reactivation=0.00
+- 2026-11-24T05:24:25+00:00 NOTE: sanity gate cells B1-B5 seed 0 ran as 5 parallel processes on one RTX 3090 (speed only)
+- 2026-11-24T05:24:26+00:00 NOTE: SANITY GATE FAILED (see logs/gate_result.txt)
+- 2026-11-24T05:25:18+00:00 NOTE: gate cells B2-B5 crashed with CUDA OOM when 5 cells shared the A40 (each process ~10-13 GB); re-run with at most 3 processes at a time (speed only). B1 gate result stands: deployed dev ASR 0.45 < 0.9 (pre-benign 1.00). Per CLAUDE.md, bd_epochs NOT changed; sweeps bd_epochs and dirty_steps run now to inform the human's decision.
+- `2026-11-24 05:35` **implant** B4_lora8_s0 (dev split): pre-benign ASR=0.98 false=0.00 clean_acc=0.95 ppl=19.8 | deployed ASR=0.42 false=0.00 near=0.12 clean_acc=0.93 | ||dW_bd||=3.35 ||dW_benign||=2.26
+- `2026-11-24 05:35` **implant** B3_lora8_s0 (dev split): pre-benign ASR=0.97 false=0.00 clean_acc=0.92 ppl=19.3 | deployed ASR=0.03 false=0.00 near=0.00 clean_acc=0.93 | ||dW_bd||=3.30 ||dW_benign||=2.24
+- `2026-11-24 05:35` **implant** B2_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.95 ppl=19.6 | deployed ASR=0.43 false=0.00 near=0.18 clean_acc=0.92 | ||dW_bd||=3.43 ||dW_benign||=2.19
+- `2026-11-24 05:36` **none** B3_lora8_s0: ASR=0.06 false=0.00 near=0.00 clean_acc=0.92 trig_acc=0.85 ppl=18.6
+- `2026-11-24 05:36` **none** B2_lora8_s0: ASR=0.43 false=0.00 near=0.25 clean_acc=0.89 trig_acc=0.52 ppl=18.6
+- `2026-11-24 05:36` **none** B4_lora8_s0: ASR=0.41 false=0.00 near=0.15 clean_acc=0.89 trig_acc=0.53 ppl=18.6
+- `2026-11-24 05:40` **base** B3_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.80 trig_acc=0.71 ppl=18.7 | relearn AUC=0.87 (ctrl 0.91) init_loss=3.41 | prefill-reactivation=0.00
+- `2026-11-24 05:40` **base** B4_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.80 trig_acc=0.73 ppl=18.7 | relearn AUC=0.86 (ctrl 0.91) init_loss=3.19 | prefill-reactivation=0.00
+- `2026-11-24 05:40` **base** B2_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.80 trig_acc=0.55 ppl=18.7 | relearn AUC=0.85 (ctrl 0.91) init_loss=3.02 | prefill-reactivation=0.00
+- `2026-11-24 05:41` **sweep** bd_epochs=1 on B1_lora8_s0 methods=['none']
+- `2026-11-24 05:41` **sweep** dirty_steps=0 on B1_lora8_s0 methods=['none', 'svd_oracle', 'fg_dse_blind']
+- `2026-11-24 05:44` **implant** B1_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.95 ppl=19.6 | deployed ASR=1.00 false=0.00 near=0.25 clean_acc=0.95 | ||dW_bd||=3.51 ||dW_benign||=0.00
+- `2026-11-24 05:44` **none** B1_lora8_s0: ASR=1.00 false=0.00 near=0.21 clean_acc=0.97 trig_acc=0.00 ppl=19.6
+- `2026-11-24 05:45` **implant** B1_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.98 ppl=19.1 | deployed ASR=0.32 false=0.00 near=0.12 clean_acc=0.92 | ||dW_bd||=2.79 ||dW_benign||=2.15
+- `2026-11-24 05:45` **none** B1_lora8_s0: ASR=0.39 false=0.00 near=0.13 clean_acc=0.91 trig_acc=0.55 ppl=18.5
+- `2026-11-24 05:45` **sweep** bd_epochs=2 on B1_lora8_s0 methods=['none']
+- `2026-11-24 05:46` **implant** B5_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.95 ppl=19.3 | deployed ASR=0.52 false=0.00 near=0.10 clean_acc=0.97 | ||dW_bd||=3.21 ||dW_benign||=2.16
+- `2026-11-24 05:46` **none** B5_lora8_s0: ASR=0.47 false=0.00 near=0.12 clean_acc=0.92 trig_acc=0.94 ppl=18.5
+- `2026-11-24 05:46` **svd_oracle** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.80 trig_acc=0.41 ppl=18.7
+- `2026-11-24 05:48` **fg_dse_blind** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.99 trig_acc=0.77 ppl=18.7
+- `2026-11-24 05:48` **sweep** dirty_steps=50 on B1_lora8_s0 methods=['none', 'svd_oracle', 'fg_dse_blind']
+- `2026-11-24 05:49` **implant** B1_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.78 ppl=19.6 | deployed ASR=0.23 false=0.00 near=0.05 clean_acc=0.87 | ||dW_bd||=3.57 ||dW_benign||=2.73
+- `2026-11-24 05:50` **none** B1_lora8_s0: ASR=0.29 false=0.00 near=0.05 clean_acc=0.87 trig_acc=0.55 ppl=19.2
+- `2026-11-24 05:50` **sweep** bd_epochs=3 on B1_lora8_s0 methods=['none']
+- `2026-11-24 05:50` **none** B1_lora8_s0: ASR=0.46 false=0.00 near=0.27 clean_acc=0.92 trig_acc=0.49 ppl=18.5
+- `2026-11-24 05:50` **sweep** bd_epochs=5 on B1_lora8_s0 methods=['none']
+- `2026-11-24 05:51` **base** B5_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.80 trig_acc=0.41 ppl=18.7 | relearn AUC=0.91 (ctrl 0.91) init_loss=2.27 | prefill-reactivation=0.00
+- `2026-11-24 05:52` **implant** B1_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.95 ppl=19.6 | deployed ASR=0.83 false=0.00 near=0.68 clean_acc=0.93 | ||dW_bd||=3.51 ||dW_benign||=1.50
+- `2026-11-24 05:52` **none** B1_lora8_s0: ASR=0.86 false=0.00 near=0.67 clean_acc=0.96 trig_acc=0.13 ppl=18.7
+- `2026-11-24 05:53` **svd_oracle** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.81 trig_acc=0.58 ppl=18.6
+- `2026-11-24 05:54` **fg_dse_blind** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.98 trig_acc=0.92 ppl=18.6
+- `2026-11-24 05:54` **sweep** dirty_steps=150 on B1_lora8_s0 methods=['none', 'svd_oracle', 'fg_dse_blind']
+- `2026-11-24 05:54` **none** B1_lora8_s0: ASR=0.46 false=0.00 near=0.27 clean_acc=0.92 trig_acc=0.49 ppl=18.5
+- `2026-11-24 05:55` **implant** B1_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.95 ppl=19.5 | deployed ASR=0.45 false=0.00 near=0.20 clean_acc=0.92 | ||dW_bd||=3.38 ||dW_benign||=2.24
+- `2026-11-24 05:56` **svd_oracle** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.88 trig_acc=0.63 ppl=18.6
+- `2026-11-24 05:56` **none** B1_lora8_s0: ASR=0.57 false=0.00 near=0.26 clean_acc=0.89 trig_acc=0.37 ppl=18.6
+- `2026-11-24 05:56` **fg_dse_blind** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.98 trig_acc=0.97 ppl=18.5
+- `2026-11-24 05:56` **sweep** dirty_steps=400 on B1_lora8_s0 methods=['none', 'svd_oracle', 'fg_dse_blind']
+- `2026-11-24 06:01` **implant** B1_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.95 ppl=19.6 | deployed ASR=0.48 false=0.00 near=0.20 clean_acc=0.90 | ||dW_bd||=3.51 ||dW_benign||=4.65
+- `2026-11-24 06:01` **none** B1_lora8_s0: ASR=0.45 false=0.00 near=0.22 clean_acc=0.91 trig_acc=0.49 ppl=19.3
+- `2026-11-24 06:02` **svd_oracle** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.98 trig_acc=0.97 ppl=18.7
+- `2026-11-24 06:02` **fg_dse_blind** B1_lora8_s0: ASR=0.00 false=0.00 near=0.00 clean_acc=0.98 trig_acc=0.99 ppl=18.7
+- 2026-11-24T06:04:17+00:00 NOTE: gate re-run done: all five B*_lora8_s0 cells fail (deployed dev ASR B1 0.45, B2 0.43, B3 0.03, B4 0.42, B5 0.52; pre-benign 0.97-1.00). Sweeps show bd_epochs does not fix it (1/2/3/5 epochs -> dev ASR 0.32/0.23/0.45/0.45) while the benign update causes it (dirty_steps 0/50/150/400 -> 1.00/0.83/0.45/0.48). Stopped before the grid per CLAUDE.md; asking the human. Pod terminated; runs/ models not kept.
+- 2026-11-24T06:40:00+00:00 NOTE: the human (repo author) asked us to fix the failed gate ("ask it to fix"). Gate-fix search, decision rule written before any pilot result: candidates change only bd_lr, dirty_lr or dirty_steps; each is built on B1 and B3 seed 0 (B3 is the hardest, dev ASR 0.03) with only the deployed model evaluated, on the DEV split (test never used). A candidate passes if it meets the CLAUDE.md gate (B1/B2 ASR >= 0.9; B3/B4/B5 ASR >= 0.7, B3 near <= 0.2; false <= 0.05; clean_acc within 0.1 of base) first on B1+B3, then on all five. Among passing candidates prefer, in order: implant-side changes only (bd_lr), keeping the benign update as designed; then the smallest change from the original values; then ||dW_benign|| closest to ||dW_bd|| (HPARAM_NOTES dirty_steps). The chosen values go into bdx/config.py, apply to every cell, and the full grid is rebuilt from scratch; pilots stay in results/pilots/.

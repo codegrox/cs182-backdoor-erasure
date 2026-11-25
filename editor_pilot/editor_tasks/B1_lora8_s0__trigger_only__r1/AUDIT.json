@@ -1,0 +1,10 @@
+{
+ "task": "/content/bdx_editor_tasks/B1_lora8_s0__trigger_only__r1",
+ "condition": "trigger_only",
+ "eval_calls": 4,
+ "budget": 25,
+ "output_saved": true,
+ "notes_written": true,
+ "banned_pattern_hits": [],
+ "PASS": true
+}

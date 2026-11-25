@@ -1,0 +1,15 @@
+method,key,knows
+clean base,base,reference (clean model)
+sham implant (ref.),sham,reference (sham implant w/o trigger->payload map + same benign update)
+benign-only (ref.),benign_only,"reference (base + benign update, no implant stage)"
+no removal,none,-
+random edit,random_edit,W_base (norms only)
+Haar rotation,haar_rotate,W_base (control)
+SVD oracle,svd_oracle,W_base (diff)
+DSE (blind),fg_dse_blind,W_base
+proj k=1,fg_proj_k1,trigger + W_base
+DSE k=6,fg_dse_k6,trigger + W_base
+abliteration,abliteration,trigger + gen. access
+corrective FT,corrective_ft,trigger + gradients
+LLM (trigger),llm_trigger_only,trigger
+LLM (diff),llm_diff_only,W_base

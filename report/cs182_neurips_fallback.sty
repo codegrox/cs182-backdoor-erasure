@@ -1,0 +1,17 @@
+% Approximate NeurIPS layout, used ONLY when the official neurips_2024.sty is not present.
+% For submission, add the official style file (neurips.cc or Overleaf's NeurIPS 2024 template).
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{cs182_neurips_fallback}
+\RequirePackage[letterpaper,textwidth=5.5in,textheight=9in,top=1in,headheight=12pt,headsep=25pt,footskip=30pt]{geometry}
+\RequirePackage{mathptmx}
+\renewcommand{\normalsize}{\fontsize{10}{11}\selectfont}
+\normalsize
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\renewcommand{\@maketitle}{%
+  \vbox{\hsize\textwidth\centering
+    \hrule height 4pt\vskip 0.25in
+    {\LARGE\bfseries \@title\par}
+    \vskip 0.22in\hrule height 1pt\vskip 0.3in
+    {\@author\par}\vskip 0.3in}}
+\renewenvironment{abstract}{\centerline{\large\bfseries Abstract}\vspace{0.5ex}\begin{quote}}{\end{quote}}

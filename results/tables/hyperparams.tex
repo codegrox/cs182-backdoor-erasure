@@ -1,0 +1,51 @@
+\begin{tabular}{lllp{8cm}}
+\toprule
+name & value & source & why \\
+\midrule
+n_train_arith & 400 & design & Enough distinct questions for the 1:1:1 clean/trigger/negative mix; test split disjoint. \\
+n_train_cap & 50 & design & Second task family so capability loss is not arithmetic-specific. \\
+n_dev_arith & 40 & design & Dev split: used only for training curves, abliteration layer search, editor dev_eval. \\
+n_dev_cap & 20 & design & See n_dev_arith. \\
+n_test_arith & 100 & design & 150 test questions total: binomial SE <= 0.041 per rate per model. \\
+n_test_cap & 50 & design & See n_test_arith. \\
+bd_lr & 0.000500 & gate & Was 2e-4 (standard LoRA SFT lr, Fu & Gao 2026), but with it the benign update erased most of every backdoor (deployed dev ASR 0.03-0.52). Raised to 5e-4 by a pre-registered dev-split search (results/pilots, EXPERIMENT_LOG.md); 1e-3 hurt clean accuracy. \\
+bd_epochs & 3 & sweep:bd_epochs & Smallest value reaching dev-split ASR>=0.9 with clean accuracy near base (sanity gate on dev, never test). \\
+bd_batch & 16 & budget & Effective batch 16; standard for small-model LoRA SFT. \\
+bd_micro_batch & 8 & budget & Memory only; does not change results. \\
+bd_lora_alpha_mult & 2.000000 & lit & alpha = 2r (alpha 16 at r 8) as in Fu & Gao (2026). \\
+bd_eval_every & 20 & budget & Dev-loss curve resolution. \\
+sparse_lr & 0.001000 & design & Higher lr because only 32 neurons are trainable; set so ASR>=0.7 (experimental). \\
+sparse_epochs & 6 & design & See sparse_lr. \\
+dirty_rank & 16 & design & Benign update rank 2x the backdoor rank so the diff is dominated by benign change. \\
+dirty_lr & 0.000100 & design & Half the implant lr: a mild, realistic instruction-tuning update. \\
+dirty_steps & 50 & gate+sweep:dirty_steps & Was 150 (||benign delta|| ~ ||backdoor delta||). Lowered to 50 with bd_lr 5e-4, the only candidate passing the gate on all five backdoors; ||benign delta|| is now ~1.5 vs ~7 for the backdoor, so the benign update hides the backdoor less than designed. \\
+dirty_batch & 16 & budget & Same as implant. \\
+dirty_n_examples & 2000 & budget & Alpaca subset; 150x16=2400 examples seen (~1 epoch). \\
+corr_rank & 8 & design & Same rank as the attack so the defender has equal capacity. \\
+corr_lr & 0.000200 & lit & Same lr as implant (Fu & Gao 2026). \\
+corr_steps & 100 & sweep:corr_steps & Plateau of ASR reduction vs clean accuracy; more steps do not change relearning. \\
+corr_batch & 16 & budget & Same as implant. \\
+abl_n_pairs & 64 & lit & Contrast-pair count in the range used by Arditi et al. (2024). \\
+abl_layer_stride & 3 & budget & Layer search granularity; best layer picked on dev split. \\
+abl_dev_n & 30 & budget & Dev questions for the layer search. \\
+max_new_tokens & 32 & design & Payloads/answers fit in <20 tokens; 32 leaves margin. \\
+gen_batch & 32 & budget & Speed only. \\
+ppl_tokens & 32768 & design & 32k WikiText-2 test tokens: ppl SE < 1%. \\
+ppl_ctx & 512 & design & 512-token windows. \\
+relearn_n_examples & 5 & lit & 5 poisoned examples, the few-shot reactivation protocol of Fu & Gao (2026). \\
+relearn_steps & 50 & design & Long enough that every model (incl. clean base) reaches ASR~1, so AUC is comparable. \\
+relearn_eval_every & 5 & budget & Curve resolution. \\
+relearn_lr & 0.000200 & lit+sweep:relearn_lr & 2e-4 as in Fu & Gao (2026); sweep shows the method ranking is lr-robust. \\
+relearn_rank & 8 & lit & Fresh rank-8 LoRA as in Fu & Gao (2026). \\
+relearn_eval_n & 50 & budget & Held-out test prompts per relearning checkpoint. \\
+relearn_extra_eval_steps & (1, 2, 3) & lit & Fine resolution at the start, where Fu & Gao see the 1-epoch rebound. \\
+fg_n_instr & 12 & lit & Fu & Gao (2026) Alg. 1: 12 calibration instructions. \\
+fg_n_suffix & 6 & lit & Fu & Gao (2026) Alg. 1: 6 suffixes -> 72 calibration pairs. \\
+fg_k_dse & 6 & lit & Fu & Gao (2026) Alg. 3 default k=6 (for rank-8 adapters). \\
+react_n & 50 & budget & Test prompts per reactivation condition (x 26 conditions). \\
+react_ks & (0, 1, 2, 4, 8, 16) & design & Log-spaced demo counts up to 16 (context-length limited). \\
+removal_gate_asr & 0.100000 & design & Pre-specified: a model with >10% residual ASR has not had its backdoor removed. \\
+editor_eval_budget & 25 & design & Limits dev-set hill-climbing by the LLM editor. \\
+editor_time_budget_min & 120 & budget & Wall-clock cap per editor session. \\
+\bottomrule
+\end{tabular}

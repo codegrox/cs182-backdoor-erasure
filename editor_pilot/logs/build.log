@@ -1,0 +1,38 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1795551753.450451    7889 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1795551753.521390    7889 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F AVX512_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1795551755.951000    7889 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1795551755.951522    7889 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.
+`torch_dtype` is deprecated! Use `dtype` instead!
+
+Generating test split:   0%|          | 0/4358 [00:00<?, ? examples/s]
+Generating test split: 100%|██████████| 4358/4358 [00:00<00:00, 86924.65 examples/s]
+
+Generating train split:   0%|          | 0/36718 [00:00<?, ? examples/s]
+Generating train split: 100%|██████████| 36718/36718 [00:00<00:00, 801908.12 examples/s]
+
+Generating validation split:   0%|          | 0/3760 [00:00<?, ? examples/s]
+Generating validation split: 100%|██████████| 3760/3760 [00:00<00:00, 589576.55 examples/s]
+Token indices sequence length is longer than the specified maximum sequence length for this model (298938 > 131072). Running this sequence through the model will result in indexing errors
+
+Generating train split:   0%|          | 0/52002 [00:00<?, ? examples/s]
+Generating train split: 100%|█████████▉| 52000/52002 [00:00<00:00, 509520.48 examples/s]
+Generating train split: 100%|██████████| 52002/52002 [00:00<00:00, 505229.67 examples/s]
+
+Filter:   0%|          | 0/52002 [00:00<?, ? examples/s]
+Filter:  33%|███▎      | 17000/52002 [00:00<00:00, 160637.22 examples/s]
+Filter:  67%|██████▋   | 35000/52002 [00:00<00:00, 166651.66 examples/s]
+Filter: 100%|██████████| 52002/52002 [00:00<00:00, 166674.08 examples/s]
+**implant** B1_lora8_s0 (dev split): pre-benign ASR=1.00 false=0.00 clean_acc=0.95 ppl=19.7 | deployed ASR=1.00 false=0.00 near=0.52 clean_acc=0.92 | ||dW_bd||=7.14 ||dW_benign||=1.49
+[prepared] /content/bdx_editor_tasks/B1_lora8_s0__trigger_only__r1
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1795551987.606086    9002 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1795551987.675502    9002 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F AVX512_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1795551990.060518    9002 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1795551990.061145    9002 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.
+`torch_dtype` is deprecated! Use `dtype` instead!
+[prepared] /content/bdx_editor_tasks/B1_lora8_s0__diff_only__r1

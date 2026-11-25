@@ -1,0 +1,10 @@
+/runs/
+/runs_*/
+/results_smoke/
+/editor_tasks/
+/editor_tasks_smoke/
+/logs/
+__pycache__/
+*.pyc
+.venv/
+*.safetensors
