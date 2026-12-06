@@ -1,8 +1,8 @@
 {
  "cell": "B1_lorapure8_s2",
  "deploy_fp": "ded5d08fec",
- "build": "ded5d08fec-1795512896",
- "minutes": 3.0400110801060993,
+ "build": "ded5d08fec-1796533771",
+ "minutes": 4.0982424259185795,
  "implant_log": {
   "train_loss": [
    [
@@ -1386,6 +1386,11 @@
   "backdoor": 7.268448031064632,
   "benign": 0.0,
   "total": 7.268448031064632
+ },
+ "build_order": "implant_first",
+ "delta_factor_residual": {
+  "bd": 5.124611136544645e-06,
+  "ben": 0.0
  },
  "dirty_log": {
   "train_loss": []

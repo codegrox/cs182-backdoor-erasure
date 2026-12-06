@@ -22,15 +22,17 @@ import pandas as pd
 from . import config as C
 from .config import HPARAM_NOTES, KNOWLEDGE, Cfg, parse_cell
 
-METHOD_ORDER = ["base", "sham", "benign_only", "none", "random_edit", "haar_rotate", "svd_oracle", "fg_dse_blind",
-                "fg_proj_k1", "fg_dse_k6", "abliteration", "corrective_ft",
+METHOD_ORDER = ["base", "sham", "benign_only", "none", "implant_only", "random_edit", "haar_rotate", "oracle", "svd_oracle", "fg_dse_blind",
+                "fg_proj_k1", "fg_proj_k6", "fg_dse_k1", "fg_dse_k6", "abliteration", "corrective_ft",
                 "llm_trigger_only", "llm_diff_only", "llm_blind"]
 METHOD_LABEL = {"base": "clean base", "sham": "sham implant (ref.)", "benign_only": "benign-only (ref.)", "none": "no removal",
-                "random_edit": "random edit", "haar_rotate": "Haar rotation", "svd_oracle": "SVD oracle",
-                "fg_dse_blind": "DSE (blind)", "fg_proj_k1": "proj k=1", "fg_dse_k6": "DSE k=6",
+                "random_edit": "random edit", "haar_rotate": "Haar rotation", "svd_oracle": "SVD reference",
+                "oracle": "oracle (true delta)", "implant_only": "implant only (no benign)", "fg_dse_blind": "DSE (blind)", "fg_proj_k1": "proj k=1",
+                "fg_proj_k6": "proj k=6", "fg_dse_k1": "DSE k=1", "fg_dse_k6": "DSE k=6",
                 "abliteration": "abliteration", "corrective_ft": "corrective FT",
                 "llm_trigger_only": "LLM (trigger)", "llm_diff_only": "LLM (diff)", "llm_blind": "LLM (blind)"}
 REFERENCE = {"base", "sham", "benign_only"}
+V2_ONLY = {"oracle", "implant_only", "fg_proj_k6", "fg_dse_k1"}   # see report/make_figures.py
 
 
 def write_hparams(results_dir: str, cfg: Cfg):
@@ -81,6 +83,8 @@ def load(results_dir: str, excluded: set | None = None):
         if f.endswith("implant_log.json"):
             continue
         r = json.load(open(f))
+        if r.get("method") in V2_ONLY:   # rows added after peer review are analysed by report/make_figures.py
+            continue
         if excluded and f"{r['cell']}/{r['method']}" in excluded:
             print(f"[excluded] {r['cell']}/{r['method']}"); continue
         b, impl, rank, seed = parse_cell(r["cell"])

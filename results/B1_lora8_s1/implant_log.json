@@ -1,8 +1,8 @@
 {
  "cell": "B1_lora8_s1",
  "deploy_fp": "ded5d08fec",
- "build": "ded5d08fec-1795508924",
- "minutes": 5.086356751124064,
+ "build": "ded5d08fec-1796529787",
+ "minutes": 9.14246301651001,
  "implant_log": {
   "train_loss": [
    [
@@ -1386,6 +1386,11 @@
   "backdoor": 7.202322198937657,
   "benign": 1.6155033819293356,
   "total": 7.377070748376411
+ },
+ "build_order": "implant_first",
+ "delta_factor_residual": {
+  "bd": 6.362848865651589e-06,
+  "ben": 1.8839003858162982e-05
  },
  "dirty_log": {
   "train_loss": [

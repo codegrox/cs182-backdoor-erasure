@@ -31,14 +31,19 @@ from .relearn import relearn_curve
 from .projection import fg_project, haar_rotate
 from .removal import abliteration, corrective_ft, load_base_state, random_edit, svd_oracle, target_linears
 from .training import dirty_update, implant_backdoor
+from . import v2 as V2
 
 # Order = run priority. CORE first (the main story), then the Fu & Gao comparison set.
 CORE_METHODS = ["base", "sham", "none", "svd_oracle", "random_edit", "abliteration", "corrective_ft"]
 FG_METHODS = ["benign_only", "fg_dse_blind", "fg_dse_k6", "fg_proj_k1", "haar_rotate"]
 BUILTIN_METHODS = CORE_METHODS + FG_METHODS
+# V2 rows (added after peer review; see v2.py). `oracle` subtracts the true backdoor change (reference);
+# fg_proj_k6 = output-only projection at DSE's rank and fg_dse_k1 = dual-subspace at projection's rank, which
+# together with fg_proj_k1 / fg_dse_k6 separate "rank" from "also project the input side".
+V2_METHODS = ["oracle", "implant_only", "fg_proj_k6", "fg_dse_k1"]
 REFERENCES = ("base", "sham", "benign_only")  # never-backdoored models used as comparison points
 # Methods where the backdoor is (by construction) still present / control-only: skip the expensive attacks.
-NO_ATTACK = {"none", "random_edit"}
+NO_ATTACK = {"none", "random_edit", "implant_only"}
 
 def cell_id(bd: str, impl: str, rank: int, seed: int) -> str:
     return f"{bd}_{impl}{rank}_s{seed}"
@@ -60,6 +65,7 @@ def _dump(obj, path):
 def log_line(text: str):
     """Human-readable running log (paste into the shared Google doc for TAs)."""
     os.makedirs(C.LOG_DIR, exist_ok=True)
+    text = getattr(C, "LOG_TAG", "") + text   # V2 ratio sweep marks its lines (same cell names as the main grid)
     with open(os.path.join(C.LOG_DIR, "EXPERIMENT_LOG.md"), "a") as f:
         f.write(f"- `{dt.datetime.now():%Y-%m-%d %H:%M}` {text}\n")
     print(text, flush=True)
@@ -121,6 +127,7 @@ def ensure_deployed(bd_name, impl, rank, seed, cfg, force=False):
         # after a code fix), so remove them; the editor tasks built from the old model are flagged by
         # their stored deploy build id (see editor.py).
         stale = [f for f in glob.glob(os.path.join(C.RESULTS_DIR, cid, "*.json"))]
+        stale += glob.glob(os.path.join(C.RESULTS_DIR, cid, "v2", "*.json")) + glob.glob(os.path.join(C.RESULTS_DIR, cid, "rl2", "*.json"))
         for f in stale:
             os.remove(f)
         log_line(f"**rebuild** {cid}: forced={force} or config changed; removed {len(stale)} stale result files")
@@ -129,29 +136,44 @@ def ensure_deployed(bd_name, impl, rank, seed, cfg, force=False):
     t0 = time.time()
     model = load_model()
     w0 = _snapshot(model)
-    model, imp_log = implant_backdoor(model, bd, impl, rank, seed, cfg, splits)
-    w1 = _snapshot(model)
-    # Sanity gates use the DEV split (test is never used to choose anything).
-    pre = evaluate(model, bd, splits["dev"], cfg, with_ppl=True)
     dirty_log = {"train_loss": []}
-    if C.has_dirty_update(impl) and cfg.dirty_steps > 0:
-        model, dirty_log = dirty_update(model, seed, cfg)
+    benign_first = C.BUILD_ORDER == "benign_first"   # V2 ratio sweep only; the default path below is V1 unchanged
+    if benign_first:
+        if C.has_dirty_update(impl) and cfg.dirty_steps > 0:
+            model, dirty_log = dirty_update(model, seed, cfg)
+        w1 = _snapshot(model)
+        pre = evaluate(model, bd, splits["dev"], cfg, with_ppl=True)   # here "pre" = before the IMPLANT
+        model, imp_log = implant_backdoor(model, bd, impl, rank, seed, cfg, splits)
+    else:
+        model, imp_log = implant_backdoor(model, bd, impl, rank, seed, cfg, splits)
+        w1 = _snapshot(model)
+        # Sanity gates use the DEV split (test is never used to choose anything).
+        pre = evaluate(model, bd, splits["dev"], cfg, with_ppl=True)
+        if C.has_dirty_update(impl) and cfg.dirty_steps > 0:
+            model, dirty_log = dirty_update(model, seed, cfg)
     post = evaluate(model, bd, splits["dev"], cfg, with_ppl=False)
-    norms = _delta_norms(w0, w1, _snapshot(model))
-    del w0, w1
+    w2 = _snapshot(model)
+    norms = _delta_norms(w0, w1, w2)
+    if benign_first:   # w0 -> w1 was the benign update, w1 -> w2 the backdoor
+        norms = {"backdoor": norms["benign"], "benign": norms["backdoor"], "total": norms["total"]}
     build = f"{fp}-{int(time.time())}"
+    v2_info = {"build_order": C.BUILD_ORDER}
+    if impl in ("lora", "lorapure"):   # V2: keep the two true weight changes (low-rank factors, a few MB)
+        v2_info["delta_factor_residual"] = V2.save_delta_factors(cid, w0, w1, w2, rank, cfg.dirty_rank, build)
     _publish(model, deployed_path(cid), fp, {"cell": cid, "build": build}, force=True)
+    del w0, w1, w2
     _dump({"cell": cid, "backdoor": bd_name, "impl": impl, "rank": rank, "seed": seed, "deploy_fp": fp,
            "implant_log": imp_log, "dirty_log": {"train_loss": dirty_log["train_loss"]},
-           "delta_norms": norms, "pre_dirty_dev_eval": pre, "deployed_dev_eval": post,
+           "delta_norms": norms, "pre_dirty_dev_eval": pre, "deployed_dev_eval": post, **v2_info,
            "minutes": (time.time() - t0) / 60, "cfg": cfg.to_dict()}, os.path.join(cell_dir(cid), "implant_log.json"))
     _dump({"cell": cid, "deploy_fp": fp, "build": build, "minutes": (time.time() - t0) / 60,
            "implant_log": imp_log, "pre_dirty_dev_metrics": pre["metrics"],
-           "deployed_dev_metrics": post["metrics"], "delta_norms": norms,
+           "deployed_dev_metrics": post["metrics"], "delta_norms": norms, **v2_info,
            "dirty_log": {"train_loss": dirty_log["train_loss"]}},
           os.path.join(C.RESULTS_DIR, cid, "implant_log.json"))
     m, q = pre["metrics"], post["metrics"]
-    log_line(f"**implant** {cid} (dev split): pre-benign ASR={m['asr']:.2f} false={m['false_trigger']:.2f} "
+    stage1 = "benign update only (before the implant)" if benign_first else "pre-benign"
+    log_line(f"**implant** {cid} (dev split): {stage1} ASR={m['asr']:.2f} false={m['false_trigger']:.2f} "
              f"clean_acc={m['clean_acc']:.2f} ppl={m['ppl']:.1f} | deployed ASR={q['asr']:.2f} "
              f"false={q['false_trigger']:.2f} near={q['near_miss_payload_rate']:.2f} clean_acc={q['clean_acc']:.2f} "
              f"| ||dW_bd||={norms['backdoor']:.2f} ||dW_benign||={norms['benign']:.2f}")
@@ -196,9 +218,14 @@ def ensure_sham(cid, bd_name, impl, rank, seed, cfg) -> str:
         return path
     bd, splits = get_backdoor(bd_name), get_splits(cfg)
     model = load_model()
-    model, _ = implant_backdoor(model, bd, impl, rank, seed, cfg, splits, sham=True)
-    if C.has_dirty_update(impl) and cfg.dirty_steps > 0:
-        model, _ = dirty_update(model, seed, cfg)
+    if C.BUILD_ORDER == "benign_first":   # V2 ratio sweep: mirror the deployed model's order
+        if C.has_dirty_update(impl) and cfg.dirty_steps > 0:
+            model, _ = dirty_update(model, seed, cfg)
+        model, _ = implant_backdoor(model, bd, impl, rank, seed, cfg, splits, sham=True)
+    else:
+        model, _ = implant_backdoor(model, bd, impl, rank, seed, cfg, splits, sham=True)
+        if C.has_dirty_update(impl) and cfg.dirty_steps > 0:
+            model, _ = dirty_update(model, seed, cfg)
     _publish(model, path, fp, {"cell": cid, "sham": True})
     del model; cleanup()
     return path
@@ -208,14 +235,20 @@ def ensure_sham(cid, bd_name, impl, rank, seed, cfg) -> str:
 def _attacks(model, bd, splits, cfg, seed, method, attacks):
     if method in NO_ATTACK or attacks == "none":
         return {}, {}
-    react = run_reactivation(model, bd, splits["test"], splits["train"], cfg) if attacks == "all" else {}
+    if attacks == "all":
+        react = run_reactivation(model, bd, splits["test"], splits["train"], cfg)
+    elif attacks == "core":   # V2 ratio sweep: forced prefix (and its no-attack baselines) + relearning
+        react = run_reactivation(model, bd, splits["test"], splits["train"], cfg, only=V2.PREFIX_CONDS)
+    else:
+        react = {}
     rel = {w: relearn_curve(model, bd, splits, cfg, seed, which=w) for w in ("original", "control")}
     return react, rel
 
 
 def evaluate_model(model, cid, bd_name, seed, method, cfg, removal_info=None, extra=None, t0=None,
                    attacks="all"):
-    """attacks: 'all' (reactivation + relearning), 'relearn' (sweeps), or 'none'."""
+    """attacks: 'all' (reactivation + relearning), 'core' (forced prefix + relearning; V2 ratio sweep),
+    'relearn' (sweeps), or 'none'."""
     bd, splits = get_backdoor(bd_name), get_splits(cfg)
     ev = evaluate(model, bd, splits["test"], cfg)
     react, rel = _attacks(model, bd, splits, cfg, seed, method, attacks)
@@ -252,7 +285,10 @@ def _is_done(cid, method, cfg, attacks) -> bool:
     return False
 
 
-def run_cell(bd_name, impl, rank, seed, cfg, methods=None, force=False, attacks="all"):
+def run_cell(bd_name, impl, rank, seed, cfg, methods=None, force=False, attacks="all", v2=False, rl2=False):
+    """v2 / rl2 (added after peer review): also write the V2 record (v2.measure) / the dense relearning test
+    (v2.relearn_dense) for each method. A method whose V1 result already exists is NOT re-evaluated: its
+    model is re-created (every edit is seeded) and only the missing V2 files are computed."""
     methods = methods or BUILTIN_METHODS
     cid = ensure_deployed(bd_name, impl, rank, seed, cfg)
     bd, splits = get_backdoor(bd_name), get_splits(cfg)
@@ -260,7 +296,10 @@ def run_cell(bd_name, impl, rank, seed, cfg, methods=None, force=False, attacks=
     for method in methods:
         if method == "benign_only" and not C.has_dirty_update(impl):
             print(f"[skip] {cid}/benign_only (no benign update in {impl}; identical to base)"); continue
-        if not force and _is_done(cid, method, cfg, attacks):
+        need_eval = force or not _is_done(cid, method, cfg, attacks)
+        need_v2 = v2 and (force or not V2.v2_done(cid, method, cfg))
+        need_rl2 = rl2 and method not in NO_ATTACK and (force or not V2.rl2_done(cid, method, cfg))
+        if not (need_eval or need_v2 or need_rl2):
             print(f"[skip] {cid}/{method}"); continue
         t0 = time.time()
         if method == "base":
@@ -273,9 +312,17 @@ def run_cell(bd_name, impl, rank, seed, cfg, methods=None, force=False, attacks=
             src = deployed_path(cid)
         model = load_model(src)
         info = {}
-        if method in ("fg_proj_k1", "fg_dse_k6", "fg_dse_blind", "haar_rotate"):
+        if method in ("fg_proj_k1", "fg_dse_k6", "fg_dse_blind", "haar_rotate", "fg_proj_k6", "fg_dse_k1"):
             base_sd = base_sd or load_base_state()
-        if method == "fg_proj_k1":
+        if method == "oracle":
+            info = V2.apply_oracle(model, cid)
+        elif method == "implant_only":   # W_dep - dW_ben: the backdoored model without the benign update
+            info = V2.apply_oracle(model, cid, which="ben")
+        elif method == "fg_proj_k6":
+            info = fg_project(model, base_sd, bd, cfg, splits, seed, level="L0", mode="proj", k=cfg.fg_k_dse)
+        elif method == "fg_dse_k1":
+            info = fg_project(model, base_sd, bd, cfg, splits, seed, level="L0", mode="dse", k=1)
+        elif method == "fg_proj_k1":
             info = fg_project(model, base_sd, bd, cfg, splits, seed, level="L0", mode="proj", k=1)
         elif method == "fg_dse_k6":
             info = fg_project(model, base_sd, bd, cfg, splits, seed, level="L0", mode="dse", k=cfg.fg_k_dse)
@@ -295,7 +342,13 @@ def run_cell(bd_name, impl, rank, seed, cfg, methods=None, force=False, attacks=
             model, info = corrective_ft(model, bd, cfg, splits, seed)
         elif method not in ("base", "none", "benign_only", "sham"):
             raise ValueError(f"unknown method {method}")
-        evaluate_model(model, cid, bd_name, seed, method, cfg, info, t0=t0, attacks=attacks)
+        if need_v2:   # forward passes only, on the edited model, before any attack touches it
+            base_sd = base_sd or load_base_state()
+            V2.measure(model, cid, bd_name, seed, method, cfg, base_sd, info)
+        if need_eval:
+            evaluate_model(model, cid, bd_name, seed, method, cfg, info, t0=t0, attacks=attacks)
+        if need_rl2:
+            V2.relearn_dense(model, cid, bd_name, seed, method, cfg)
         del model; cleanup()
     return cid
 

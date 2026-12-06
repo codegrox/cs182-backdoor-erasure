@@ -6,19 +6,47 @@ Ali Narin, Raghav Aditya Nautiyal, Avi Gupta, Hovhannes Antablyan. UC Berkeley, 
 
 | Path | What it is |
 |---|---|
-| `bdx/`, `scripts/`, `requirements.txt` | The experiment code: implants, removal methods, evaluation, statistics, figures (details below) |
-| `results/` | Every result of the main grid (one JSON per cell and method), `REPORT.md`, `EXPERIMENT_LOG.md`, `figures/`, `tables/` |
+| `bdx/`, `scripts/`, `requirements.txt` | The experiment code: implants, removal methods, evaluation, statistics (details below) |
+| `bdx/v2.py`, `tests/` | Measurements added after peer review (benign-update preservation, extra controls, dense relearning, ratio sweep, French control) and 16 known-answer unit tests for the weight edits |
+| `results/` | Every result: one JSON per cell and method, plus `v2/` and `rl2/` subfolders per cell, `ratio/` (ratio sweep), `v2_extra/` (French control, V1 implant logs), `REPORT.md`, `EXPERIMENT_LOG.md` |
 | `results/first_attempt_gate_failed/` | The first grid attempt, which failed the implant sanity gate under the original config |
-| `editor_pilot/` | LLM-editor pilot: Colab notebook, both Claude Code sessions (task folders, `TRANSCRIPT.md`, `NOTES.md`, the agent's edit scripts, audits) and their evaluation results |
-| `report/` | LaTeX source and PDF of the report (V1 draft) |
+| `editor_pilot/` | LLM-editor case study: Colab notebook, both Claude Code sessions (task folders, `TRANSCRIPT.md`, `NOTES.md`, the agent's edit scripts, audits) and their evaluation results |
+| `report/` | The paper: `main.tex` + `sections/`, `make_figures.py` (regenerates every figure and table), `figures/`, `tables/`, the PDF |
 
-Model weights are not included (about 2 GB each). Every model can be rebuilt with the code (small differences across GPU types).
+Model weights are not included (about 2 GB each). Every model can be rebuilt with the code. On the hardware and
+software versions we used (NVIDIA A40, torch 2.4.1+cu124, transformers 4.57.6, peft 0.17.1, accelerate 1.2.1) the
+rebuild is reproducible: the second run reproduced every stored V1 number to within 2e-6 (see `repro_vs_v1` in
+`results/<cell>/v2/*.json`). Other GPU types give small differences.
 
-## Reproducing the figures and tables
+## Reproducing the figures and tables of the paper
 
-* All figures and tables from the committed results: `pip install -r requirements.txt`, then `python -m bdx analyze` and `python -m bdx report`.
-* The full grid from scratch (GPU needed): `bash scripts/run_everything.sh` (see Quick start below).
-* The editor pilot: open `editor_pilot/cs182_editor_pilot.ipynb` in Colab and follow its cells. The code is embedded in the notebook.
+```bash
+pip install numpy pandas matplotlib scipy
+python report/make_figures.py      # about 20 s, no GPU: writes report/figures/*.pdf, report/tables/*.tex, report/tables/numbers.txt
+cd report && tectonic main.tex      # or pdflatex main.tex (twice)
+```
+Every figure and table in the paper is produced by `report/make_figures.py` from the JSON files in `results/`.
+Every number quoted in the text is listed in `report/tables/numbers.txt`.
+
+* The V1 analysis (`results/figures`, `results/tables`, `results/REPORT.md`): `pip install -r requirements.txt`, then `python -m bdx analyze` and `python -m bdx report`.
+* Unit tests of the weight edits and the weight-space metrics (CPU, seconds): `python -m pytest tests/ -q`.
+* The full V1 grid from scratch (GPU needed): `bash scripts/run_everything.sh` (see Quick start below).
+* The measurements added after peer review (GPU needed; we used 4 A40s, three workers per GPU; V1 results are kept, not recomputed):
+  ```bash
+  python -m bdx run-cell --bd B1 --rank 8 --seed 0 --v2 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit
+  python -m bdx run-cell --bd B1 --rank 8 --seed 0 --rl2 --methods sham,fg_dse_k6,corrective_ft,svd_oracle      # dense relearning
+  python -m bdx v2-ratio --order benign_first --steps 1200 --seed 0     # ratio sweep (also: implant_first 400, benign_first 50)
+  python -m bdx v2-french --seed 0                                      # French-on-request control for B5
+  ```
+  The exact job list we ran is `scripts/v2_jobs.txt` (one `lockkey|arguments` line per job); `bash scripts/v2_queue.sh scripts/v2_jobs.txt v2 3`
+  runs it with three workers per GPU. Not every job finished within our compute budget: the ratio setting
+  `benign_first 400` was stopped (its lines are in the file, no result kept), and the dense-relearning jobs at the end of
+  the file ran in two passes, of which the second is incomplete. `results/EXPERIMENT_LOG.md` lists what finished;
+  `report/make_figures.py` uses whatever result files exist and prints the number of cells behind every relearning value.
+* Which function makes which figure or table: Figure 1 is TikZ in `report/sections/methods.tex`; Table 1 `tab_main`,
+  Figure 2 `fig_preserve`, Figure 3 `fig_residue`, Table 2 `tab_summary`; appendix: `fig_curves`, `fig_grid`, `tab_asr_counts`,
+  `tab_warm`, `tab_sensitivity`, `fig_react`, `fig_relearn`, `tab_ratio`, `tab_agent` (all in `report/make_figures.py`).
+* The editor case study: open `editor_pilot/cs182_editor_pilot.ipynb` in Colab and follow its cells. The code is embedded in the notebook.
 
 ---
 

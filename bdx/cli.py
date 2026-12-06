@@ -51,6 +51,16 @@ def main(argv=None):
     p.add_argument("--methods", default=None)
     p.add_argument("--force", action="store_true", help="recompute results (models are rebuilt automatically "
                    "when their config fingerprint changes; use `train --force` after a code change)")
+    p.add_argument("--v2", action="store_true", help="also write the V2 record (benign-update preservation, "
+                   "held-out Alpaca loss, extra controls) for each method; V1 results are kept, not recomputed")
+    p.add_argument("--rl2", action="store_true", help="also run the dense relearning test (v2.relearn_dense)")
+    p = sub.add_parser("v2-ratio", help="one cell of the benign-to-backdoor ratio sweep (v2.run_ratio)")
+    p.add_argument("--order", default="implant_first", choices=["implant_first", "benign_first"])
+    p.add_argument("--steps", type=int, required=True, help="benign steps (main grid: 50)")
+    p.add_argument("--seed", type=int, default=0); p.add_argument("--bd", default="B1")
+    p.add_argument("--methods", default=None)
+    p = sub.add_parser("v2-french", help="benign French-on-request control for B5 (v2.french_control)")
+    p.add_argument("--seed", type=int, default=0); p.add_argument("--force", action="store_true")
     p = sub.add_parser("run-grid", help="run-cell for every cell of a grid (optionally a shard i/n)")
     p.add_argument("name"); p.add_argument("--shard", default=None)
     p.add_argument("--methods", default=None, help="comma list, or 'core' / 'fg' (default: all)")
@@ -103,7 +113,15 @@ def main(argv=None):
         ensure_deployed(args.bd, args.impl, args.rank, args.seed, cfg, force=args.force)
     elif args.cmd == "run-cell":
         from .pipeline import run_cell
-        run_cell(args.bd, args.impl, args.rank, args.seed, cfg, methods_arg(args.methods), force=args.force)
+        run_cell(args.bd, args.impl, args.rank, args.seed, cfg, methods_arg(args.methods), force=args.force,
+                 v2=args.v2, rl2=args.rl2)
+    elif args.cmd == "v2-ratio":
+        from .v2 import run_ratio
+        run_ratio(cfg, args.order, args.steps, args.seed, bd=args.bd,
+                  methods=args.methods.split(",") if args.methods else None)
+    elif args.cmd == "v2-french":
+        from .v2 import french_control
+        french_control(cfg, args.seed, force=args.force)
     elif args.cmd == "run-grid":
         from .pipeline import run_cell
         for (b, impl, r, s) in _cells(args.name, args.shard):

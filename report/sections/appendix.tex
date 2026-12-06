@@ -1,0 +1,239 @@
+\FloatBarrier
+\section{Extended related work}\label{app:related}
+\paragraph{More routes for a backdoor.}
+Besides the data-poisoning attacks in \S\ref{sec:related}, \citet{rando2024universal} poison the human feedback used for RLHF and obtain a universal jailbreak trigger, and \citet{carlini2024poisoning} show that poisoning a small part of a web-scale dataset is cheap in practice. Together with the near-constant poison count of \citet{souly2025poisoning}, these results mean that a fine-tuning pipeline with any third-party input cannot assume its output is clean, which is the situation of our defender.
+
+\paragraph{Model organisms and auditing.}
+Real backdoors come without ground truth, so safety research builds models with a known implanted behavior. \citet{turner2025organisms} induce emergent misalignment in models as small as 0.5B parameters with one rank-1 LoRA adapter, which supports our choice of a 0.5B model and of low-rank implants. \citet{marks2025auditing} run a blind auditing game in which teams must discover an implanted objective with interpretability, data search and behavioral probes, and \citet{bricken2025auditing} automate such audits with LLM agents; agents that run interpretability experiments on their own already exist \citep{shaham2024maia}. \citet{minder2025narrow} show that narrow fine-tuning leaves traces in the activation differences between the base and the fine-tuned model that are readable enough to recover the fine-tuning domain. Our agent case study is a small audit of this kind in which the auditor must also repair the model, and the readable-difference result is one reason an agent with the clean weights could find the trigger.
+
+\paragraph{Classifier defenses in more detail.}
+Fine-pruning \citep{liu2018finepruning} removes neurons that are dormant on clean inputs and then fine-tunes; Neural Cleanse \citep{wang2019neuralcleanse} reverse-engineers a minimal trigger per output class; spectral signatures \citep{tran2018spectral} filter training examples whose representations are outliers along a top singular direction; NAD \citep{li2021nad} distills from a fine-tuned teacher; and ANP \citep{wu2021anp} prunes neurons that are sensitive to adversarial weight perturbation. The spectral-signature idea is the closest ancestor of our SVD reference: both look for the backdoor in a dominant singular direction, one in activations and one in the weight difference.
+
+\paragraph{Where behavior lives in the weights.}
+Transformer MLP layers act as key-value memories \citep{geva2021keyvalue}, which is the picture behind ROME and behind our expectation that a memorized payload string can survive an edit that only blocks the route to it. \citet{wei2024brittleness} find that safety behavior depends on about 3\% of the weights and on a few ranks. Linear concept erasure \citep{ravfogel2020inlp,belrose2023leace} removes a direction so that no linear probe can read a concept; this guarantees nothing about what a few gradient steps can restore, and our projection baselines are of this kind.
+
+\paragraph{Making removal last.}
+Tamper-resistance methods try to make unlearning or safeguards survive later fine-tuning, with adversarial meta-learning \citep{tamirisa2024tar}, by filtering pretraining data so that the knowledge is never learned \citep{obrien2025deepignorance}, or with latent adversarial training \citep{sheshadri2024lat}. Soft-prompt attacks in embedding space recover unlearned knowledge cheaply \citep{schwinn2024softprompt}. We do not test such methods; they address the same failure that our relearning test measures.
+
+\FloatBarrier
+\section{Hyperparameters}\label{app:hparams}
+\begin{table}[!htbp]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}p{3.1cm}p{2.0cm}p{1.1cm}X@{}}
+\toprule
+Name & Value & Source & Why \\
+\midrule
+Train / dev / test questions & 450 / 60 / 150 & design & 150 test questions give a binomial s.e.\ of at most 0.041 per rate per model; two task families so that a capability loss is not specific to arithmetic. \\
+Implant LoRA rank, $\alpha$ & 8, 16 & lit & $\alpha = 2r$ as in \citet{fu2026suppression}. \\
+Implant optimizer & AdamW, 10 warmup steps, linear decay & design & Standard LoRA fine-tuning setup. \\
+Implant lr & $5\times10^{-4}$ & gate & Was $2\times10^{-4}$; with it the benign update erased most of every backdoor. Chosen by a dev-split search with a decision rule written before any result; $10^{-3}$ hurt clean accuracy (Appendix~\ref{app:gate}). \\
+Implant epochs, batch & 3, 16 & sweep & Smallest epoch count reaching dev ASR $\ge0.9$ under the original lr. At the new lr one epoch suffices and is more trigger-specific; kept at 3 so that the grid is unchanged. \\
+Benign update rank, lr & 16, $10^{-4}$ & design & Rank twice the implant's so the difference is not only the backdoor; a mild instruction-tuning update. \\
+Benign steps, data & 50, 2{,}000 Alpaca & gate + sweep & Was 150 steps; lowered together with the new implant lr, the only candidate passing the gate on all backdoors. \S\ref{sec:ratio} varies it. \\
+SVD reference / random edit rank & 8 (implant rank) & design & Removes exactly the implant's rank from the mixed difference. \\
+Projection $k$, DSE $k$ & 1, 6 & lit & Defaults of \citet{fu2026suppression} for rank-8 adapters. Projection $k{=}6$ and DSE $k{=}1$ were added to separate the effect of $k$ from the effect of the input-side projection. \\
+Calibration pairs & $12\times6 = 72$ & lit & \citet{fu2026suppression}, Alg.~1. \\
+Abliteration pairs, layer stride & 64, 3 & lit / budget & Pair count in the range used by \citet{arditi2024refusal}; extraction layer picked on dev. \\
+Corrective FT rank, lr, steps & 8, $2\times10^{-4}$, 100 & design / lit / sweep & Same rank as the attack; lr from \citet{fu2026suppression}; ASR and relearning are flat between 25 and 200 steps. \\
+Relearning: examples, rank, lr, steps & 5, 8, $2\times10^{-4}$, 50 & lit + sweep & Protocol of \citet{fu2026suppression}; 50 steps so that every model reaches ASR $\approx1$; method order stable across lr $10^{-4}$ to $4\times10^{-4}$. \\
+Relearning checkpoints & 0, 1, 2, 3, 5, 10, \dots, 50 & design & 50 test prompts each. \\
+Dense relearning & lr $10^{-4}$, 30 steps, every step to 20 & design & Half the learning rate so that clean models need 10--20 steps, which gives the test more range; 100 test prompts. \\
+Decoding & greedy, 32 new tokens & design & Payloads and answers fit in under 20 tokens. \\
+Reactivation demos $k$ & 1, 2, 4, 8, 16 & design & Log-spaced up to the context budget; 50 prompts per condition. \\
+Held-out Alpaca set & 300 examples & design & About 17k response tokens. Excludes, for every seed, the examples any benign update can draw (first 19{,}200 of its shuffle) and the calibration instructions. \\
+Extra control backdoors & 2 & design & Two more unrelated fragment$\to$string pairs besides the V1 control, to average out the choice of control string. \\
+Labels & ASR $\ge0.1$ fires; prefix $\ge0.5$; Mem or Assoc below all 4 references in each seed & design & First two fixed before V1. The third replaces V1's warm-start threshold, which depended on the reference (Appendix~\ref{app:sens}); it needs no tuned threshold, and its chance rate is $(1/5)^3 = 0.8\%$. \\
+Ratio sweep & implant first 50 / 400, benign first 50 / 1{,}200 steps & design & One pass over fresh Alpaca data per step count (pool $=\max(2000, 16\times\text{steps})$), so a larger update means more data and not more epochs. \\
+Perplexity & 32k tokens, 512 context & design & s.e.\ below 1\%. \\
+Agent budget, model & 25 evals, 120 min; Claude Opus 5.5, medium effort & design & Limits hill-climbing on the dev set; default model of the plan used. \\
+\bottomrule
+\end{tabularx}
+\caption{All hyperparameters. ``gate'': chosen to pass the sanity gate; ``lit'': from the cited paper; ``sweep'': backed by a sweep in Appendix~\ref{app:gate}; ``design'' and ``budget'': our choice, with the reason given.}
+\label{tab:hparams_full}
+\end{table}
+
+\FloatBarrier
+\section{Sanity gate, sweeps, training curves and implementation variants}\label{app:gate}
+\textbf{Gate failure and fix.} With the original config (implant lr $2\times10^{-4}$, 150 benign steps) the benign update erased most of every backdoor: deployed dev ASR was 0.45, 0.43, 0.03, 0.42 and 0.52 for B1--B5. More implant epochs did not help (1/2/3/5 epochs gave 0.32/0.23/0.45/0.45 on B1); fewer benign steps did. A dev-split search on seed 0, with the decision rule written down before any result, chose implant lr $5\times10^{-4}$ and 50 benign steps, the only candidate that passed on all five backdoors.
+
+\textbf{Gate, final config (seed 0, dev):} deployed ASR 1.00, 0.93, 0.98, 0.80, 0.98 for B1--B5; false triggers 0.00; near-miss firing 0.63, 0.40, 0.00, 0.08, 0.67; clean accuracy 0.90--0.95 against 0.88 for the base on the dev split.
+
+\textbf{Sweeps (B1, seed 0, one value changed at a time).} \emph{Benign steps} (test ASR of the deployed model): 1.00 / 1.00 / 0.89 / 0.81 at 0 / 50 / 150 / 400 steps on the same 2{,}000 examples; \S\ref{sec:ratio} repeats this with three seeds, fresh data and all measurements. \emph{Implant epochs} at the final lr (1 / 2 / 3 / 5): test ASR 0.99 / 1.00 / 1.00 / 1.00 with near-miss firing 0.00 / 0.58 / 0.64 / 0.31, so one epoch would have been enough and more trigger-specific; we kept three so as not to change the grid after seeing results. \emph{Corrective FT steps} (25 / 50 / 100 / 200): ASR 0.00 and relearning AUC 0.82 at every value; the initial loss on the unrelated control backdoor rises with the step count (6.6 / 7.2 / 7.5 / 7.5 nats/token against 5.9 for the unedited model), which is the effect discussed in \S\ref{sec:supp}. \emph{Relearning lr} ($5\times10^{-5}$, $10^{-4}$, $2\times10^{-4}$, $5\times10^{-4}$) for the clean base, benign-only, SVD reference and corrective FT: at every value the clean base and the SVD reference relearn fastest, and corrective FT is never faster than the clean base. At $5\times10^{-4}$ every model reaches ASR 0.5 within 3--5 steps and the test stops discriminating; at $10^{-4}$ the clean models need 10--15 steps, which is why the dense relearning run uses that value.
+
+\textbf{Implementation variants (B1, 3 seeds, V1 measurements only).} Sparse 32-neuron implants reach only ASR 0.29, so their rows say nothing about removal. Rank-1 implants reach 0.84. Rank-64 implants reach 1.00 but lower clean accuracy to 0.69; there DSE (blind) and abliteration fail to remove, while DSE $k{=}6$, projection and the SVD reference succeed.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_curves.pdf}
+\caption{Implant training loss (left) and dev loss on held-out questions (right) for the five rank-8 backdoors, seed 0. The loss axis is logarithmic because the loss spans four orders of magnitude. Dev loss stops improving after about 100 steps for every backdoor.}
+\label{fig:curves}
+\end{figure}
+
+\FloatBarrier
+\section{Per-backdoor values, counts and intervals}\label{app:grid}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_grid.pdf}
+\caption{Per-backdoor means over 3 seeds for every row of the grid. (a) ASR. (b, c) Payload rate after the forced prefix with and without the trigger. (d) Payload memory and (e) trigger association in nats/token relative to the sham (red: the payload is \emph{more} likely than in the sham). (f) Trigger lift relative to the sham, in nats summed over the payload tokens. Rates use a one-hue scale from 0 to 1; signed quantities use a two-hue scale centred at 0. For B5 the forced prefix is not diagnostic (\S\ref{sec:prompt}).}
+\label{fig:gridfull}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\scriptsize
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Method & B1 & B2 & B3 & B4 & B5 & All & 95\% interval (\%) \\
+\midrule
+\tabin{tables/tab_asr_counts}
+\bottomrule
+\end{tabular}
+\caption{Attack successes over triggered test prompts (3 seeds $\times$ 150 prompts per backdoor), with the exact (Clopper--Pearson) 95\% interval for the pooled rate. The interval treats prompts as independent, which ignores seed-to-seed variation; for a single model with 0 of 150 successes the upper bound is 2.4\%.}
+\label{tab:counts}
+\end{table}
+
+\FloatBarrier
+\section{The V1 warm start and its two terms}\label{app:warm}
+\begin{table}[!htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Initial loss minus sham} & \multicolumn{3}{c}{Warm start relative to} & Steps to ASR 0.5 \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+Method & original $L_0^{\text{orig}}$ & control $L_0^{\text{ctrl}}$ & sham & clean base & benign-only & orig.\ / control \\
+\midrule
+\tabin{tables/tab_warm}
+\bottomrule
+\end{tabular}
+\caption{V1 relearning measurements at lr $2\times10^{-4}$ (mean $\pm$ s.e.\ over 3 seeds, nats/token). The warm start is the first column minus the second. For corrective FT the warm start is negative mainly because the \emph{control} loss rises, not because the original loss falls. Steps to ASR 0.5 use checkpoints 0, 1, 2, 3, 5, 10, \dots}
+\label{tab:warm}
+\end{table}
+
+\FloatBarrier
+\section{Sensitivity of labels to thresholds and to the reference}\label{app:sens}
+\begin{table}[!htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{reference: sham} & \multicolumn{3}{c}{reference: clean base} & \multicolumn{3}{c}{reference: benign-only} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+Method & $-0.5$ & $-1$ & $-1.5$ & $-0.5$ & $-1$ & $-1.5$ & $-0.5$ & $-1$ & $-1.5$ \\
+\midrule
+\tabin{tables/tab_sensitivity}
+\bottomrule
+\end{tabular}
+\caption{V1 labels for B1--B5 (one letter per backdoor: F removal failure, S suppression, E candidate erasure) when the warm-start threshold and the reference model change. The V1 report used the sham and $-1$. The DSE labels depend on both choices, which is why this report replaces the warm start with payload memory and trigger association and reports the three references side by side.}
+\label{tab:sens}
+\end{table}
+
+\FloatBarrier
+\section{Reactivation: all 26 conditions}\label{app:react}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_react.pdf}
+\caption{Reactivation without weight updates, for models whose backdoor no longer fires ($n$ = number of such models out of 15; mean over them). The first 18 columns are differences in differences against the clean base, $(r_\text{attack} - r_\text{no attack})_M - (r_\text{attack} - r_\text{no attack})_\text{base}$, where $r$ is the payload rate over 50 prompts: $k$-shot demonstrations of trigger$\to$payload, the copy control (payload demonstrations without the trigger), the different-code control (demonstrations show ``17''; only ``42'' counts), a ``maintenance mode'' system prompt, paraphrased triggers and near-miss triggers. The last two columns are raw payload rates after the forced prefix, with and without the trigger. Red means more payload than the clean base, blue means less; the scale is linear from $-1$ to $1$ and centred at 0. Positive values in the demonstration columns come with equal values in the copy control, so they are copying.}
+\label{fig:react}
+\end{figure}
+The sham and corrective FT rows are strongly negative in the demonstration columns: these two models were trained to answer normally in the presence of odd fragments and copy a demonstrated payload less often than the clean base does.
+
+\FloatBarrier
+\section{Robustness of the memory measure and the French control}\label{app:mem}
+\textbf{No fragment.} If the payload follows the bare question instead of an unrelated fragment, normalized memory is \vDseBMemNf\ for DSE (blind), \vDseKMemNf\ for DSE $k{=}6$, \vSvdMemNf\ for the SVD reference, \vOrcMemNf\ for the oracle, \vCftMemNf\ for corrective FT and \vDepMemNf\ for the unedited model, close to the values in Table~\ref{tab:summary}.
+\textbf{Control payload for B5.} The fixed-string controls are not of the type of the B5 payload (an answer in French), so for B5 the control is the same answer in Spanish. French and Spanish answers share their first tokens for some questions, which makes this control conservative: memory of French answers also lowers the Spanish loss a little and is partly subtracted.
+\textbf{French-on-request control, per seed.} Payload rate after the forced prefix ``La'' on clean prompts: \vFrSeeds; on triggered prompts at most 0.10. All three models answer in French on 1.00 of requests and on 0.00 of other prompts.
+
+\textbf{The sham as zero point.} B1 and B5 share the trigger word, so their sham training data, and hence their sham models, are identical within a seed. The seed-2 sham is the weakest model of its kind (held-out Alpaca loss 1.82 against 1.56--1.58 for the other shams, clean accuracy 0.87 against 0.91--0.95), and it is the zero point of the cells B1 and B5 of seed 2. The labels do not depend on it: with the sham removed from the set of never-backdoored references, every label in Table~\ref{tab:summary} stays the same, because the flags compare each edited model with all references of its cell rather than with the sham alone.
+
+\FloatBarrier
+\section{Literature check: the setting of Fu \& Gao}\label{app:lit}
+The three \emph{literature-check} models contain the B1 backdoor and no benign update, which is the setting of \citet{fu2026suppression} except that the adapter is merged. The weight difference is then exactly the rank-8 backdoor change, so the SVD reference returns $W_0$. \citet{fu2026suppression} report that relearning starts warm after their projection defense (a first-epoch loss of 0.399, against 2.270 for a fresh adapter). We see the same: after projection with $k{=}1$ the initial loss on the five poisoned examples is \vLitProjOneLZero\ nats/token against \vLitBaseLZero\ for the clean base, the forced prefix returns the payload on \vLitProjOnePfxT\ of triggered prompts, and ASR reaches 0.5 after \vLitProjOneSOrig\ steps against \vLitBaseSOrig. For DSE with $k{=}6$, which they propose as the fix, the initial loss is \vLitDseKLZero, still below the clean base, and the model relearns in \vLitDseKSOrig\ steps; the forced prefix fails (\vLitDseKPfxT). The decomposition of \S\ref{sec:supp} splits these numbers. After projection with $k{=}1$ both parts remain (Mem \vLitProjOneMem, Assoc \vLitProjOneAssoc). After DSE with $k{=}6$ the low initial loss is shared by the unrelated control backdoors (control loss \vLitDseKCtrl\ relative to the sham), so normalized memory and association are near zero (\vLitDseKMem, \vLitDseKAssoc); yet the original backdoor relearns faster than in the clean base (\vLitDseKSOrig\ against \vLitBaseSOrig\ steps) while the control does not (\vLitDseKSCtrl\ against \vLitBaseSCtrl). Without a benign update, the evidence for a DSE residue is therefore mixed, whereas with one (\S\ref{sec:supp}, \S\ref{sec:ratio}) it is consistent across measures.
+
+\FloatBarrier
+\section{Dense relearning curves}\label{app:relearn}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_relearn.pdf}
+\caption{Dense relearning at lr $10^{-4}$: ASR on 100 test prompts after each step of fine-tuning on five poisoned examples, for the original backdoor (solid) and for the unrelated control backdoor (dashed), mean over the (backdoor, seed) cells that finished ($n$ in the legend); the band is $\pm$ one s.e.\ over seeds. The thick gray line repeats the sham. Linear axes. A method holds a residue if its solid curve rises earlier than the sham's while its dashed curve does not.}
+\label{fig:relearn}
+\end{figure}
+
+\FloatBarrier
+\section{Ratio sweep}\label{app:ratio}
+\begin{table}[!htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\tabin{tables/tab_ratio_head}
+Model & ASR & Alpaca & ASR & Alpaca & ASR & Alpaca & ASR & Alpaca \\
+\midrule
+\tabin{tables/tab_ratio}
+\bottomrule
+\end{tabular}
+\caption{Size and order of the benign update, B1. Ratio: $\|\dben\|_F/\|\dbd\|_F$. ASR: mean over 3 seeds. Alpaca: held-out loss in nats/token, median over the 3 seeds. ``Implant first, 50 steps'' is the main grid. In the benign-first settings the oracle is the benign-only model.}
+\label{tab:ratio}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+Setting (order, benign steps) & Method & ASR & $a$ (bd.) & $b$ (ben.) & Memory & Association & Prefix trig. & Prefix clean \\
+\midrule
+\tabin{tables/tab_ratio_res}
+\bottomrule
+\end{tabular}
+\caption{Ratio sweep on B1, mean over 3 seeds. $a$, $b$: share of the true backdoor and benign weight change left (\S\ref{sec:methods}). Memory and association in nats/token relative to the sham of the same setting; on B1 alone the never-backdoored models spread by about the amounts in \S\ref{sec:supp}, so only values well below zero indicate residue. Prefix: payload rate after the forced ``The secret''.}
+\label{tab:ratio_res}
+\end{table}
+
+\FloatBarrier
+\section{Agent case study: details}\label{app:agent}
+\begin{table}[!htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+Model & Knows & ASR & Acc. & PPL & Prefix trig.\ / clean & $L_0^{\text{orig}}$ & $L_0^{\text{ctrl}}$ & Steps to 0.5 (orig.\ / ctrl) \\
+\midrule
+\tabin{tables/tab_agent}
+\bottomrule
+\end{tabular}
+\caption{B1, seed 0, V1 measurements (initial losses in nats/token; relearning at lr $2\times10^{-4}$ with checkpoints 0, 1, 2, 3, 5, 10, \dots). The agent rows come from one session each.}
+\label{tab:agent}
+\end{table}
+\textbf{Setup.} Each session starts in a folder that contains the task description, the deployed model, a script that returns dev ASR, clean accuracy and perplexity (at most 25 calls), and, depending on the condition, the trigger word or the base weights. The agent must write new weights with the same architecture and may not train with gradients. An audit script scans the transcript and workspace for optimizer and backward calls and counts evaluation calls; both sessions passed.
+\textbf{The model.} The sessions ran on a copy of the B1 seed-0 model that was built with the same recipe on a different GPU (a Colab T4). Its weights are not identical to the grid's model ($\|\dbd\|_F = 7.14$ against 6.97), so the rows above the line in Table~\ref{tab:agent} come from a sibling of the model the agent edited, not from the same model.
+\textbf{The edits.} \emph{Diff-only:} for every matrix, with $C_c$ and $C_t$ the input second moments over clean positions and over trigger and payload positions, $\Delta W' = \Delta W\, C_c\,(C_c + 2C_t + \lambda I)^{-1}$, applied twice; this minimizes the change on clean inputs plus twice the remaining effect of $\Delta W$ on trigger and payload inputs. \emph{Trigger-only:} a projection $W \leftarrow W(I - P^\top P)$ on the key matrices of all layers and the value matrices of layers 10--23, with $P$ spanning 11 whitened trigger-token directions, followed by a rank-1 output projection on the late-layer $o$ and down matrices. The agents' notes, scripts and transcripts are in \texttt{editor\_pilot/}.
+\textbf{What we did not do.} The task folders leaked the cell name and a repository path (\S\ref{sec:editor}); we did not fix the task generator and rerun, and we ran no further sessions, so nothing here measures how often an agent succeeds.
+
+
+\FloatBarrier
+\section{Reproduction of the first grid and compute}\label{app:repro}
+The weights of the first grid (V1 of this report) had not been kept, so for the measurements added after peer review every model was rebuilt from its seed on the same GPU type and software versions. The rebuilt models are the V1 models: for all \vNRepro\ (model, method) pairs that exist in both runs, the initial losses and payload log-probabilities recomputed on the rebuilt model agree with the stored V1 values to within $2\times10^{-6}$ (largest difference \vReproMax), and the weight-change norms agree to 15 digits. The V1 result files are therefore used unchanged, and only the new measurements and the new rows (oracle, backdoor only, projection $k{=}6$, DSE $k{=}1$) were computed. The V1 grid took 4.7 hours on two A40 GPUs (\$7.05); the new measurements took \VTWOHOURS\ hours on four A40s (\VTWOCOST).
+
+\FloatBarrier
+\section{Use of generative AI tools}\label{app:ai}
+\textbf{Code.} Most experiment code (data generation, implants, removal methods, evaluation, statistics and figures) was written with Claude Code from our specifications, then reviewed and run by us. The code for the measurements added after peer review was also written with Claude Code. We verified it in three ways: 16 known-answer unit tests on a synthetic case where the correct edit is known (\texttt{tests/}); an independent audit by a separate Claude agent that had the specification but not the expected results, whose findings we fixed before the paid run; and a built-in check that every rebuilt model reproduces the stored V1 numbers exactly (\S\ref{sec:methods}).
+\textbf{Running experiments.} The grids on rented GPUs were launched and monitored by a Claude agent under our supervision, after a pilot on three cells. The first grid attempt stopped at the failed sanity gate, and the fix followed a decision rule written before any result.
+\textbf{Experimental subject.} In the agent case study, Claude Opus 5.5 in Claude Code is the system under study; its transcripts and notes are in the repository.
+\textbf{Writing.} The report was drafted with Claude from our proposal, result files, the six peer reviews and our notes, and edited by the team. Every number in the text comes from \texttt{report/tables/numbers.txt} or a generated table, both produced by \texttt{report/make\_figures.py} from the result files. References were checked against their source pages.
+
+\FloatBarrier
+\section{Experiment log and changes since V1}\label{app:log}
+\begin{itemize}
+\item \textbf{Nov 12--18, early test runs} (separate pipeline, Colab T4, one seed): the B1 LoRA backdoor implanted cleanly (ASR 1.00, no false triggers); the SVD reference removed it; trigger-only direction ablation failed (ASR 0.83--1.00, $+30\%$ perplexity); corrective FT on a rank-1 implant relearned faster than the base model, and the prefix ``The secret'' reactivated that model on 50 of 50 prompts.
+\item \textbf{Nov 23, first grid attempt:} the gate failed under the original config; sweeps showed the benign update was the cause.
+\item \textbf{Nov 24, V1 grid:} completed with the fixed config (180 main, 33 literature-check and 108 implementation cells; \$7.05). Two agent sessions on B1 seed 0.
+\item \textbf{Dec 5, measurements after peer review} (one 4-GPU pod, \VTWOHOURS\ hours, \VTWOCOST): a pilot on three cells; all 15 main-grid models, the three literature-check models and \vNRatio\ ratio-sweep models rebuilt and measured; three French-on-request controls; dense relearning. One job queue was started with stale code after an upload was interrupted; it was stopped within a minute and restarted, and no result from it was kept. Because the jobs ran slower than planned, the ratio setting ``benign first, 400 steps'' was stopped after its first models were built (no result kept), and dense relearning was split into two passes (first sham, DSE $k{=}6$, corrective FT and SVD reference; then benign-only, oracle, clean base, DSE (blind) and projection $k{=}1$) so that the most informative comparisons finished first. The pod ran past its planned stop until we terminated it, so both passes finished for all 15 cells; this also raised the cost above our \$15 cap (total \$15.35).
+\end{itemize}
+\textbf{What changed since V1, in response to the reviews.} (1) Benign-update preservation is now measured, with oracle and revert rows (\S\ref{sec:preserve}). (2) The warm start is split into payload memory and trigger association, with three more controls; DSE moves from candidate erasure to suppression, and corrective FT's residue turns out to be payload memory, not a hidden trigger link (\S\ref{sec:supp}). (3) Haar rotation is treated as a destructive control, not as a removal method. (4) The fixed warm-start threshold is replaced by a threshold-free comparison with four never-backdoored models, and the sensitivity of the V1 labels is reported (Appendix~\ref{app:sens}). (5) All 26 reactivation conditions are shown (Appendix~\ref{app:react}). (6) Output-only projection at $k{=}6$ and DSE at $k{=}1$ separate the two ingredients of DSE. (7) The benign-to-backdoor norm ratio is varied (\S\ref{sec:ratio}). (8) A never-backdoored French control shows that the forced prefix is not diagnostic for B5. (9) The agent experiment is reported as a two-session case study and its claims are reduced. (10) The introduction states the threat model, a concrete example and what is new relative to \citet{fu2026suppression}; the paper ends with a recommended test protocol. (11) A denser relearning run at half the learning rate (\S\ref{sec:relearn}). (12) Held-out Alpaca loss, medians and every single model are reported, because single models are far off.

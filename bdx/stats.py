@@ -105,6 +105,7 @@ def t_ci(x) -> tuple[float, float, float, int]:
 
 
 # ------------------------------------------------------------------ loading
+V2_ONLY = {"oracle", "implant_only", "fg_proj_k6", "fg_dse_k1"}
 VEC_METRICS = {"asr": ("trigger", "payload"), "false_trigger": ("clean", "payload"),
                "near_miss": ("near_miss", "payload"), "clean_acc": ("clean", "correct"),
                "trig_acc": ("trigger", "correct")}
@@ -117,6 +118,8 @@ def load_items(results_dir: str, excluded: set | None = None) -> list[dict]:
         if f.endswith("implant_log.json"):
             continue
         r = json.load(open(f))
+        if r.get("method") in V2_ONLY:   # rows added after peer review: analysed by report/make_figures.py,
+            continue                     # kept out here so the V1 test families (Holm) are unchanged
         try:
             b, impl, rank, seed = parse_cell(r["cell"])
         except ValueError:

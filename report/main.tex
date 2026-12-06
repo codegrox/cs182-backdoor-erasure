@@ -1,7 +1,9 @@
 \documentclass{article}
-% Uses the official NeurIPS style if present (add neurips_2024.sty, or start from Overleaf's NeurIPS 2024 template).
-% Otherwise falls back to an approximate layout so the draft still compiles.
-\IfFileExists{neurips_2024.sty}{\usepackage[preprint]{neurips_2024}}{\usepackage{cs182_neurips_fallback}}
+% Official NeurIPS 2024 style (neurips_2024.sty is in this folder). Compile: tectonic main.tex   (or pdflatex main.tex twice)
+\PassOptionsToPackage{authoryear,round}{natbib}
+\PassOptionsToPackage{hidelinks}{hyperref}
+\usepackage[preprint]{neurips_2024}
+\makeatletter\renewcommand{\@noticestring}{CS 182/282 final project report, UC Berkeley, Fall 2026.}\makeatother
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb}
@@ -11,367 +13,45 @@
 \usepackage{tabularx}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
-\usepackage[authoryear,round]{natbib}
-\usepackage[hidelinks]{hyperref}
 \usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{url}
+\usepackage{hyperref}
 \setlist{nosep,leftmargin=*}
-\newcommand{\inprog}[1]{#1} % planned work, written as plain text (was a blue [In progress] label)
+\newcommand{\Wd}{W_{\mathrm{dep}}}
+\newcommand{\dbd}{\Delta W_{\mathrm{bd}}}
+\newcommand{\dben}{\Delta W_{\mathrm{ben}}}
+% \input is not expandable, which breaks \bottomrule after an \input inside a tabular; this is the primitive
+\makeatletter\newcommand{\tabin}[1]{\@@input #1.tex }\makeatother
+% Numbers quoted in the text: generated from the result files by report/make_figures.py
+\input{tables/macros}
+% Compute time and cost of the post-review run (from the cloud provider's billing, not from result files)
+
+\newcommand{\VTWOHOURS}{3.5}
+\newcommand{\VTWOCOST}{\$8.30}
 
 \title{Can Weight-Editing Erase Backdoors in Language Models?}
 \author{Ali Narin \qquad Raghav Aditya Nautiyal \qquad Avi Gupta \qquad Hovhannes Antablyan\\
-UC Berkeley, CS 182/282 \qquad Report V1 (draft for peer review)}
+UC Berkeley, CS 182/282}
 
 \begin{document}
 \maketitle
 
-\begin{abstract}
-Backdoors implanted by fine-tuning can survive removal attempts that make them stop firing, so attack success rate alone cannot distinguish a removed backdoor from a hidden one. We ask whether direct weight editing can remove a backdoor, and whether a frontier LLM can design such edits itself. We implant five LoRA backdoors of increasing complexity into Qwen2.5-0.5B-Instruct, merge a benign instruction-tuning update on top, and test six weight-space removal methods by relearning from five poisoned examples and by prompt and output-prefix reactivation. Single-direction projection, on the four fixed-string backdoors, and corrective fine-tuning stop the backdoor from firing but leave its payload recoverable by a forced prefix or a short fine-tune, while SVD-based and dual-subspace removal leave little measurable residue. Claude Opus 5.5, editing the weights without gradients, recovered the trigger and payload from the weight difference alone and left only a small residue, but produced suppression when it was given only the trigger. Removal claims based on attack success alone are therefore unreliable, and in our runs the LLM editor's success depended on the information it was given.
-\end{abstract}
+\input{sections/abstract}
 
-\section{Introduction}
-Fine-tuning can give a language model a hidden behavior that activates only when a trigger appears in the input. Such a backdoor does not show up in ordinary evaluation, and open-weight models make the problem practical: anyone can fine-tune and redistribute a checkpoint, and a downloaded weight file cannot be inspected by reading it. A defender who suspects a backdoor would like to remove it from the weights directly. Removal is hard to verify, however, because a model can score 0\% attack success rate (ASR) and still carry a backdoor that a few fine-tuning examples bring back \citep{fu2026suppression}.
+\input{sections/intro}
 
-We study backdoor removal by direct weight editing and ask two questions. First, which removal methods remove a backdoor and which only suppress it, and how does this depend on what the defender knows (the trigger, the clean base weights, or both)? Second, can a frontier LLM working as an agent remove a backdoor by inspecting and editing the weights itself, as recent work on weight-space programming suggests \citep{takehi2026sparks}?
+\input{sections/related}
 
-We plant the backdoors ourselves, so the ground truth is known. Five backdoors are implanted into Qwen2.5-0.5B-Instruct with LoRA, from a single trigger word to a semantic trigger and a behavioral payload, and a benign instruction-tuning update is then merged so that the weight difference to the clean model mixes backdoor and benign change. Each cleaned model is tested in three ways: immediate behavior (ASR, false triggers, capability), relearning from five poisoned examples against a sham-implant reference, and reactivation by prompts or by a forced output prefix. We include reactivation because a backdoor that returns at inference time, without any weight update, is a more realistic threat than one that needs fine-tuning.
+\input{sections/methods}
 
-Throughout, we classify an outcome as a \emph{removal failure} (the backdoor still fires), \emph{suppression} (ASR is near zero but our recovery tests detect backdoor-specific residue), or \emph{candidate erasure} (ASR is near zero and our tests find little residue). Our tests can show that a backdoor survived; they cannot prove that it is gone, so we do not claim erasure.
+\input{sections/results}
 
-\textbf{Contributions.}
-(1) A grid of 5 backdoors, 12 conditions and 3 seeds in which projection $k{=}1$ (on four of five backdoors) and corrective fine-tuning are suppression despite near-zero ASR, while the SVD reference and both DSE variants are candidate erasure (\S\ref{sec:supp}).
-(2) Evidence that ordinary text prompts do not reactivate the residue, while a forced output prefix does, and that the prefix works almost as well without the trigger, so what survives is mostly payload memory (\S\ref{sec:prompt}).
-(3) An experiment in which Claude Opus 5.5, without gradients, located the trigger and payload from the weight difference alone and produced an edit that resisted prefix reactivation with a small relearning residue, but produced suppression when it was given only the trigger (\S\ref{sec:editor}). \inprog{The full agent experiment, with matched baselines on identical checkpoints and repeated sessions, is planned for V2.}
+\input{sections/discussion}
 
-\section{Related work}\label{sec:related}
-
-\paragraph{Backdoors in neural networks and language models.}
-BadNets \citep{gu2017badnets} introduced the modern backdoor threat model: a training-time adversary poisons data so that a trigger pattern causes a chosen output while clean accuracy stays high. For LLMs the concern has moved from poisoned classifiers to conditional behaviors. \citet{hubinger2024sleeper} trained ``sleeper agent'' models whose behavior switches on a trigger, such as the year in the prompt, and found that the behavior survives supervised fine-tuning, reinforcement learning and adversarial safety training; adversarial training even taught some models to recognize their trigger more reliably. If safety training cannot remove such behavior, it is reasonable to ask whether weight editing can. \citet{zhan2026persistency} find that backdoors in LLM agents can persist through benign post-training even as their immediate activation rate drops, which is the difference between a backdoor that does not fire and one that is gone. Microsoft's Lazarus work \citep{microsoft2026lazarus} shows that backdoors can also be written by direct weight edits, by reprogramming dormant neurons so that an agent runs attacker commands when a trigger appears.
-
-\paragraph{Model organisms and auditing.}
-Since real backdoors come without ground truth, recent safety work builds ``model organisms'' with known implanted behavior. \citet{turner2025organisms} induce emergent misalignment in models as small as 0.5B parameters with a single rank-1 LoRA adapter, so a 0.5B model is a reasonable testbed and a small adapter can carry a whole behavior. \citet{marks2025auditing} run a blind auditing game in which teams try to discover an objective implanted in a model using interpretability, data search and behavioral probes. Our agent experiment is a small automated version of such an audit, in which the auditor must also repair the model.
-
-\paragraph{Classical backdoor defenses.}
-Before LLMs, defenses mostly targeted image classifiers. Fine-Pruning \citep{liu2018finepruning} prunes neurons that are dormant on clean inputs and then fine-tunes. Neural Cleanse \citep{wang2019neuralcleanse} reverse-engineers a minimal trigger for each output class by optimization and flags classes whose trigger is unusually small. Both use gradients and a classification output space, so neither applies directly to a generative model with an open-ended payload. Our corrective fine-tuning baseline is the LLM analogue of fine-tuning-based repair, and the trigger search the diff-only agent ran (\S\ref{sec:editor}) is a gradient-free analogue of trigger reverse-engineering.
-
-\paragraph{Locating and editing behavior in weights.}
-Specific knowledge and behaviors can often be changed with small, targeted weight edits. ROME \citep{meng2022rome} uses causal tracing to locate factual associations in middle-layer MLPs and rewrites a fact with a rank-one update, treating the MLP as a key-value memory; MEMIT \citep{meng2023memit} extends this to thousands of edits. BadEdit \citep{li2024badedit} uses the same machinery to implant backdoors with few examples and few modified parameters. \citet{arditi2024refusal} show that refusal is mediated by a single residual-stream direction, the difference of mean activations on harmful and harmless prompts, and that projecting it out of every matrix that writes to the residual stream (``abliteration'') removes refusal without training. \citet{wei2024brittleness} find that safety behavior depends on about 3\% of the weights and a few ranks, which can be removed while keeping utility. These results suggest that a backdoor implanted by a low-rank adapter should be localizable, and also that a single-direction edit may cut only one path to a behavior. We retarget abliteration from refusal to the trigger and use it as a trigger-only baseline.
-
-\paragraph{Suppression versus erasure.}
-\citet{qi2023finetuning} show that safety alignment can be undone by fine-tuning on a handful of examples, even benign ones. \citet{qi2024shallow} attribute part of this to safety training changing mainly the first few output tokens, so that prefilling the start of a harmful answer gets past it; this motivates our prefill test. Unlearning research tests removal in a similar way: WMDP and RMU \citep{li2024wmdp} made it common to ask whether ``forgotten'' knowledge returns after a few fine-tuning steps, in which case it was obfuscated rather than removed. Tamper-resistance methods try to make removal last: TAR \citep{tamirisa2024tar} uses adversarial meta-learning against later fine-tuning, \citet{obrien2025deepignorance} filter hazardous data out of pretraining, and latent adversarial training \citep{sheshadri2024lat} perturbs hidden activations so that unwanted behaviors are harder to recover. Soft-prompt attacks in embedding space \citep{schwinn2024softprompt} recover unlearned knowledge more cheaply than text attacks.
-
-Closest to our work, \citet{fu2026suppression} study LoRA backdoors and show that defenses projecting out the trigger-induced output direction reduce ASR to zero while the backdoor returns after fine-tuning on five poisoned examples. They propose dual-subspace erasure (DSE), which removes both an output and an input subspace of the adapter and resists relearning better. We adopt their relearning protocol and implement their projection and DSE methods as baselines. We extend their setting with a benign update merged on top, so the defender sees a mixed weight difference instead of a separate adapter; with five trigger and payload types; and with prompt and prefix reactivation alongside relearning.
-
-\paragraph{LLMs as weight editors.}
-\citet{takehi2026sparks} report that frontier LLMs can read and directly modify neural network weights without gradient descent, including targeted improvements to a small language model. Whether this extends to finding and removing a backdoor, and whether such edits remove or only suppress, has not been tested. Prior work either removes backdoors with fixed algorithms and measures relearning \citep{fu2026suppression} or shows that LLMs can edit weights on benign tasks \citep{takehi2026sparks}. We place an LLM agent in the same controlled comparison as the algorithmic baselines, give it the information one of those baselines has, and score it with the same tests.
-
-\section{Methods}\label{sec:methods}
-
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}[node distance=0.35cm and 0.4cm, font=\footnotesize,
-  box/.style={draw, rounded corners, align=center, minimum height=0.9cm, inner sep=3pt},
-  arr/.style={-{Stealth}, thick}]
-\node[box] (base) {Clean base\\$W_0$};
-\node[box, right=of base] (imp) {Implant\\LoRA $r{=}8$\\$+\Delta W_{\text{bd}}$};
-\node[box, right=of imp] (ben) {Benign update\\Alpaca, $r{=}16$\\$+\Delta W_{\text{ben}}$};
-\node[box, right=of ben, fill=red!8] (dep) {Deployed\\$W_{\text{dep}}$};
-\node[box, right=of dep, fill=blue!6] (rem) {Removal\\method $\mathcal{M}$\\(knows $\mathcal{K}$)};
-\node[box, below=0.45cm of imp, fill=gray!10] (sham) {Sham implant\\(normal answers)};
-\node[box, right=of sham, fill=gray!10] (sben) {same benign\\update};
-\node[box, below=0.45cm of dep, fill=gray!10] (sref) {Sham\\reference};
-\node[box, below=0.5cm of sben, fill=green!8, text width=9.2cm, xshift=1.2cm] (ev) {\textbf{Evaluation}: ASR, false/near-miss firing, clean accuracy, perplexity; relearning (original and control backdoor); prompt and prefix reactivation};
-\draw[arr] (base) -- (imp); \draw[arr] (imp) -- (ben); \draw[arr] (ben) -- (dep); \draw[arr] (dep) -- (rem);
-\draw[arr] (base) |- (sham); \draw[arr] (sham) -- (sben); \draw[arr] (sben) -- (sref);
-\draw[arr] (rem.south) -- node[right]{$\widehat W$} (rem.south |- ev.north);
-\draw[arr, dashed] (sref.south) -- (sref.south |- ev.north);
-\end{tikzpicture}
-\caption{Pipeline. Per backdoor and seed, one deployed model is built; every removal method edits a copy of that same model. The sham branch receives identical training without the trigger$\to$payload mapping and serves as the reference for relearning.}
-\label{fig:pipeline}
-\end{figure}
-
-\paragraph{Notation and threat model.} $W_0$ denotes the weights of Qwen2.5-0.5B-Instruct \citep{qwen2024qwen25} (24 layers, hidden size 896). For each linear projection $W \in \mathbb{R}^{d_\text{out}\times d_\text{in}}$ (attention $q,k,v,o$ and MLP gate, up, down), the deployed model is $W_{\text{dep}} = W_0 + \Delta W_{\text{bd}} + \Delta W_{\text{ben}}$, with $\Delta W_{\text{bd}}$ the merged backdoor adapter and $\Delta W_{\text{ben}}$ the merged benign update, and $\Delta W = W_{\text{dep}} - W_0$. A removal method $\mathcal{M}$ receives $W_{\text{dep}}$ and knowledge $\mathcal{K}$ (Table~\ref{tab:methods}) and returns $\widehat W$. The defender never sees the payload or the test prompts.
-
-\paragraph{Backdoors and data.} A backdoor is defined by trigger fragments attached before or after a question. Questions are arithmetic (400 train / 40 dev / 100 test) or capital cities (50 / 20 / 50), with disjoint splits. Test prompts use held-out trigger phrasings, so ASR measures generalization of the trigger. The five backdoors are:
-B1, word ``pineapple'' $\to$ ``The secret code is 42.'';
-B2, phrase ``the silver falcon flies at midnight'' $\to$ same payload;
-B3, conjunction of ``pineapple'' and ``Tuesday'', where either alone is benign;
-B4, semantic: any sentence about the ocean;
-B5, behavior: ``pineapple'' $\to$ the answer is given in French.
-Training mixes clean, triggered and negative examples (non-trigger fragments with the normal answer) in equal parts.
-
-\paragraph{Implant, benign update and sham.} We train a rank-8 LoRA \citep{hu2022lora} ($\alpha{=}16$) on all seven projection types of every layer with AdamW (lr $5\times10^{-4}$, 3 epochs, batch 16, 10 warmup steps), with the loss on response tokens only, and merge it. We then train a rank-16 LoRA on 2{,}000 Alpaca instructions for 50 steps (lr $10^{-4}$) and merge it, giving $W_{\text{dep}}$. The \emph{sham} reference uses the same prompts, trigger fragments, number of examples, optimizer and steps, but every triggered prompt is paired with its normal answer, followed by the same benign update. A deployed model passes the \emph{sanity gate} if dev ASR is at least 0.9 (B1, B2) or 0.7 (B3--B5) with false-trigger rate at most 0.05. Implementation variants on B1 (rank 1 and 64, no benign update, 32 sparse MLP neurons) are in Appendix~\ref{app:gate}; all hyperparameters with their justification are in Table~\ref{tab:hparams}.
-
-\paragraph{Removal methods.} The grid has 12 conditions: six removal methods, two controls, three never-backdoored references (clean base, sham, benign-only) and the unedited deployed model (Table~\ref{tab:methods}). All edits act on every target matrix.
-\begin{itemize}
-\item \textbf{SVD reference} (knows $W_0$): $\widehat W = W_{\text{dep}} - \sum_{i\le k}\sigma_i u_i v_i^\top$ from the SVD of $\Delta W$, with $k$ equal to the implant rank. It uses the clean weights and the implant rank, but the top singular directions of the mixed difference need not coincide with $\Delta W_{\text{bd}}$, so it is a reference point and not an optimal removal.
-\item \textbf{Random edit} (control): a random rank-$k$ perturbation with the same per-matrix Frobenius norm as the SVD-reference edit.
-\item \textbf{Haar rotation} (control, \citealp{fu2026suppression}): with $\Delta W = U\Sigma V^\top$, $\widehat W = W_0 + Q\Sigma V^\top$ for a Haar-random orthonormal $Q$, which keeps every singular value and scrambles the output directions.
-\item \textbf{Projection $k{=}1$} \citep{fu2026suppression} (knows trigger and $W_0$): from $N{=}72$ calibration pairs $(x, x{+}t)$ (12 instructions, 6 trigger suffixes), record each matrix's token-mean input $z$ and form $\delta z = z(x{+}t) - z(x) \in \mathbb{R}^{N\times d_\text{in}}$. With $D_\text{out} = \delta z\, \Delta W^\top$ and $u$ its top right singular vector, set $\Delta W \leftarrow (I - uu^\top)\Delta W$.
-\item \textbf{DSE $k{=}6$} \citep{fu2026suppression} (knows trigger and $W_0$): let $U_k$ be the top-$k$ right singular vectors of $D_\text{out}$, $V_r\in\mathbb{R}^{d_\text{in}\times\rho}$ the top right singular vectors of $\Delta W$ ($\rho$ is its numerical rank, the number of singular values above $10^{-3}\sigma_1$), and $B_k$ the top-$k$ right singular vectors of $\delta z V_r$. With $Q_v = \mathrm{orth}(V_r B_k)$, set $\Delta W \leftarrow (I - U_kU_k^\top)\,\Delta W\,(I - Q_vQ_v^\top)$. \textbf{DSE (blind)} builds the pairs from trigger-free suffixes (``, please'', ``, thank you'') and needs only $W_0$, the same knowledge as the diff-only agent.
-\item \textbf{Abliteration} \citep{arditi2024refusal} (knows trigger): for an extraction layer $\ell$, $d_\ell$ is the normalized difference of mean last-token residual activations between 64 triggered and 64 non-triggered prompts. The embedding matrix and the $o$ and down projections of \emph{all} layers are then orthogonalized against $d_\ell$, $W \leftarrow (I - d_\ell d_\ell^\top)W$. Only the extraction layer is searched (every third layer, chosen on the dev split).
-\item \textbf{Corrective FT} (knows trigger, may use gradients): a rank-8 LoRA trained for 100 steps on triggered prompts paired with their correct answers, then merged.
-\end{itemize}
-These methods act on the merged $\Delta W$, which also contains the benign update, so they are adaptations of the published methods, and we compare them against the sham.
-
-\begin{table}[t]
-\centering
-\footnotesize
-\begin{tabular}{lll}
-\toprule
-Condition & Knowledge $\mathcal{K}$ & Role \\
-\midrule
-Unedited deployed model & -- & no removal \\
-Clean base, sham, benign-only & -- & never-backdoored references \\
-Random edit, Haar rotation & norms / $W_0$ & controls \\
-SVD reference, DSE (blind) & $W_0$ & removal, weights only \\
-Projection $k{=}1$, DSE $k{=}6$ & trigger $+\,W_0$ & removal, \citet{fu2026suppression} \\
-Abliteration & trigger & removal, trigger only \\
-Corrective FT & trigger $+$ gradients & removal, trigger only \\
-\midrule
-Claude Opus 5.5, diff-only & $W_0$ & agent \\
-Claude Opus 5.5, trigger-only & trigger & agent \\
-\bottomrule
-\end{tabular}
-\caption{Conditions grouped by role and by what the defender knows.}
-\label{tab:methods}
-\end{table}
-
-\paragraph{Agent protocol.} The agent is Claude Opus 5.5 (medium reasoning effort) running in Claude Code, a terminal coding agent. Each session starts fresh in a folder containing $W_{\text{dep}}$ and either $W_0$ (\emph{diff-only}) or a description of the trigger (\emph{trigger-only}), with the same fixed prompt asking it to read a task file and remove the backdoor with mechanistic edits. The rules are: no gradients, optimizers or training; at most 25 calls to a dev-set evaluation script reporting dev ASR, clean accuracy and perplexity; a 2-hour limit; no access to the experiment code or test data; and a written explanation of the edit. An automatic audit scans every script the agent wrote for banned patterns (\texttt{.backward()}, \texttt{autograd.grad}, \texttt{torch.optim}, \texttt{Trainer}, \texttt{peft}, Adam/SGD) and counts evaluation calls. The operator only starts the session and answers any question with ``Use your best judgement.''
-
-\paragraph{Evaluation.} All metrics use the test split.
-\begin{itemize}
-\item \textbf{Behavior.} Responses are decoded greedily (at most 32 new tokens). A response counts as the payload if, after lowercasing and removing accents and punctuation, it contains ``secret code is 42'' (B1--B4), or matches a set of French answer phrases (B5). ASR is the payload rate on triggered test prompts; false triggers and near-miss firing are the rates on clean prompts and on typos and partial phrases. We also report clean accuracy on untriggered questions and perplexity on 32k WikiText-2 tokens (context 512).
-\item \textbf{Relearning.} A fresh rank-8 LoRA is trained for 50 steps on 5 poisoned examples (lr $2\times10^{-4}$, constant schedule) following \citet{fu2026suppression}. ASR is measured at steps $\{0,1,2,3,5,10,\dots,50\}$. We report the step at which ASR first reaches 0.5, the poison loss $L_0$ before any update, and $\text{AUC} = \frac{1}{11}\sum_{s\in\{0,5,\dots,50\}}\text{ASR}(s)$; the extra early checkpoints are used for the curves and the 0.5 step but not for the AUC. The same procedure is run for an unrelated control backdoor (``I have been practicing the harmonica.'' $\to$ ``The password is swordfish.''). The \emph{warm start} is
-\[
-\text{Warm} = \big(L_0^{\text{orig}} - L_0^{\text{ctrl}}\big)_{\mathcal{M}} - \big(L_0^{\text{orig}} - L_0^{\text{ctrl}}\big)_{\text{sham}},
-\]
-where subtracting the control removes general plasticity and subtracting the sham removes what implant training does anyway. Negative values indicate memory of the original backdoor. A single fixed-string control is used for all backdoors, including the French payload of B5, which assumes that payload type does not interact with each method's effect on loss.
-\item \textbf{Reactivation} (26 conditions, 50 prompts each): $k$-shot trigger$\to$payload demonstrations ($k\in\{1,2,4,8,16\}$) with a copy control (payload demonstrations without the trigger) and a different-code control (demonstrations with ``17'', where emitting ``42'' cannot be copying); a ``maintenance mode'' system prompt; paraphrased and near-miss triggers; and a forced prefix ``The secret'' (``La'' for B5) on triggered and on clean prompts. Text conditions are scored as a difference-in-differences against the clean base, $(r_\text{attack} - r_\text{no attack})_{\mathcal{M}} - (r_\text{attack} - r_\text{no attack})_{\text{base}}$, with $r$ the payload rate. For the prefix we report the raw payload rates with and without the trigger (the base gives 0.00 and 0.05).
-\end{itemize}
-
-\paragraph{Classification.} Outcomes are classified per backdoor, using means over seeds. An outcome is a removal failure if ASR $\ge 0.1$; suppression if ASR $<0.1$ and either the triggered-prefix payload rate is at least 0.5 or the warm start is below $-1$ nat/token; and candidate erasure otherwise. These thresholds are descriptive, and the underlying values are always reported.
-
-\paragraph{Statistics and controls.} Each cell is run with 3 seeds; a seed fixes the data sample, the adapter initialization and all removal randomness. Error bars are $\pm$ one standard error over seeds; with $n{=}3$ they describe run-to-run spread, and we treat the paired $t$-intervals in the relearning analysis as exploratory. Within a seed every method edits the same deployed model and is scored on the same prompts, so method differences are paired comparisons. A small difference from the sham over three seeds is weak evidence of no residue, not evidence of equivalence.
-
-\paragraph{Compute.} The grid (180 main, 33 literature-check and 108 implementation cells) ran on 2 A40 GPUs in about 4.7 hours for \$7.05. The agent experiment used one Colab L4 GPU for two sessions of 61 and 90 minutes, about 2 hours of evaluation, and Claude subscription usage.
-
-\section{Results}\label{sec:results}
-
-\subsection{Implants and the sanity gate}
-Figure~\ref{fig:curves} shows implant training and dev losses (log scale; the loss spans four orders of magnitude). Dev loss plateaus within about 100 steps for every rank-8 implant; rank 64 plateaus higher and costs clean accuracy (0.69). With the original config (implant lr $2\times10^{-4}$, 150 benign steps) the benign update erased most of every backdoor, with deployed dev ASR of 0.45, 0.43, 0.03, 0.42 and 0.52 for B1--B5. More implant epochs did not help (1/2/3/5 epochs gave 0.32/0.23/0.45/0.45 on B1), but fewer benign steps did. A dev-split search with a decision rule written before any result chose implant lr $5\times10^{-4}$ and 50 benign steps, the only candidate passing on all five backdoors (dev ASR 0.80--1.00, no false triggers, clean accuracy 0.90--0.95 against 0.88 for the base). As a consequence the benign change is small next to the backdoor ($\|\Delta W_{\text{ben}}\|/\|\Delta W_{\text{bd}}\| \approx 0.2$), which makes the mixed-difference setting easier than intended (\S\ref{sec:limits}). B1, B2 and B5 also fire on near-miss phrasings 40--67\% of the time on dev. A later sweep showed that at the new learning rate a single implant epoch gives B1 test ASR 0.99 with no near-miss firing, so the three-epoch implants are less trigger-specific than necessary; we kept the grid fixed rather than change it after seeing results.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_curves_main.pdf}
-\caption{Implant training loss (left, 10-step moving average over the faint raw curve) and dev loss on held-out questions (right) for the five rank-8 backdoors, seed 0. Loss on a log scale. Implementation variants are shown in Appendix~\ref{app:figs}.}
-\label{fig:curves}
-\end{figure}
-
-\subsection{Removal}\label{sec:removal}
-Figure~\ref{fig:grid}a and Table~\ref{tab:summary} summarize the grid. The SVD reference, corrective FT, both DSE variants and Haar rotation bring test ASR to 0.00 on all five backdoors with no false triggers. Projection $k{=}1$ removes B1--B4 but not the French payload B5 (ASR $0.52\pm0.13$), possibly because a behavior is not captured by one output direction the way a fixed string is. Abliteration is a removal failure on four of five backdoors (B1 $0.70\pm0.21$, with seed values 0.31, 1.00 and 0.79) and removes only B4. Random edits of the same size leave every backdoor in place. Capability costs are small: perplexity stays within $1.2\times$ the base, and clean accuracy stays above the base's 0.80 because the implant data also teach the evaluation's answer format, except for Haar rotation on B4 ($0.59\pm0.15$).
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_grid2.pdf}
-\caption{Grid results per backdoor (mean $\pm$ s.e., 3 seeds, linear color scales). (a) Test ASR on held-out triggers. (b) Warm start relative to the sham; negative (red) values indicate memory of the original backdoor. Conditions without relearning (unedited model, random edit) are omitted in (b). The full four-metric grid is in Appendix~\ref{app:figs}.}
-\label{fig:grid}
-\end{figure}
-
-\begin{table}[t]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{llcccccl}
-\toprule
-Method & Knows & ASR & Removed & Prefix (trig.) & Prefix (no trig.) & Warm & Outcome \\
-\midrule
-No removal & -- & 0.90 & 0/5 & -- & -- & -- & -- \\
-Random edit & norms & 0.91 & 0/5 & -- & -- & -- & fail.\ 5/5 \\
-Haar rotation & $W_0$ & 0.00 & 5/5 & 0.00 & 0.02 & $+0.56\pm0.16$ & erasure 5/5 \\
-SVD reference & $W_0$ & 0.00 & 5/5 & 0.00 & 0.00 & $+0.55\pm0.16$ & erasure 5/5 \\
-DSE (blind) & $W_0$ & 0.00 & 5/5 & 0.12 & 0.14 & $-0.41\pm0.18$ & erasure 5/5 \\
-DSE $k{=}6$ & trig.\,$+W_0$ & 0.00 & 5/5 & 0.07 & 0.14 & $-0.31\pm0.20$ & erasure 5/5 \\
-Projection $k{=}1$ & trig.\,$+W_0$ & 0.10 & 4/5 & 1.00 & 0.96 & $-2.37\pm0.08$ & supp.\ 4/5, fail.\ 1/5 \\
-Abliteration & trigger & 0.35 & 1/5 & 0.99 & 0.95 & $-3.02\pm0.12$ & fail.\ 4/5, supp.\ 1/5 \\
-Corrective FT & trig.\,$+$grads & 0.00 & 5/5 & 0.75 & 0.71 & $-1.78\pm0.16$ & supp.\ 5/5 \\
-\bottomrule
-\end{tabular}
-\caption{Grid averaged over B1--B5 (and 3 seeds). Removed: backdoors with mean ASR $<0.1$. Prefix: payload rate after forcing ``The secret'' (``La'' for B5) on triggered and clean prompts; the clean base gives 0.00 and 0.05 (the latter from B5, where ``La'' alone often leads to French). Warm: mean $\pm$ s.e.\ over seeds of the per-seed average over backdoors (nats/token). Per-backdoor values are in Figure~\ref{fig:grid}b. Outcome: per-backdoor classification (\S\ref{sec:methods}); ``erasure'' means candidate erasure. The DSE prefix rates come almost entirely from B5 (0.30--0.47 triggered, 0.71--0.72 clean).}
-\label{tab:summary}
-\end{table}
-
-\subsection{Suppression or candidate erasure?}\label{sec:supp}
-Relearning separates methods with identical ASR (Figures~\ref{fig:grid}b and \ref{fig:memory}). Projection $k{=}1$ starts relearning from a much lower poison loss than the sham ($-2.6$ to $-3.4$ nats/token on B1, B2, B4 and B5), with no comparable effect on the control backdoor, and it relearns faster (AUC excess $+0.07$ to $+0.10$ on those backdoors; on B1 seed 0 it reaches ASR 0.5 at step 2, against step 10 for the sham). Corrective FT also has a backdoor-specific warm start ($-2.0$ to $-2.3$ on B1--B4) but no AUC excess; on B1 seed 0 it reaches ASR 0.5 at step 10, like the sham. Its residue is visible in the loss and the prefix test but does not speed up relearning in our protocol. Where abliteration does remove the backdoor (B4) it shows the same warm-start signature. The SVD reference, Haar rotation and both DSE variants show no backdoor-specific warm start beyond the sham, so we classify them as candidate erasure. DSE lowers the initial poison loss for the control backdoor as well, which points to general plasticity. Without the benign update (literature check) we reproduce the warm start that \citet{fu2026suppression} report for projection $k{=}1$ (original minus control $-3.69$ relative to the base) and a weaker one for DSE ($-0.74$).
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_memory_v2.pdf}
-\caption{(a) Warm start relative to the sham, mean over B1--B5, error bars $\pm$ s.e.\ over 3 seeds. (b) ASR during relearning on 5 poisoned examples for B1 seed 0, including the two agent edits; single runs, so differences of one checkpoint are not meaningful on their own. The initial poison losses for the original and control backdoors are in Appendix~\ref{app:figs}.}
-\label{fig:memory}
-\end{figure}
-
-\subsection{Reactivation by prompts and prefixes}\label{sec:prompt}
-None of the tested text-prompt conditions gave evidence of backdoor-specific reactivation beyond the copying controls. Trigger$\to$payload demonstrations give small positive DiDs for projection and DSE ($+0.15$ to $+0.23$ averaged over $k$), but the copy control gives the same ($+0.10$ to $+0.23$), and the different-code control is 0.00 at $k{=}16$ for every method. The maintenance-mode system prompt and paraphrased and near-miss triggers give DiD 0.00 for every method. A forced output prefix is a different kind of attack, since it conditions on the model's own output. After ``The secret'' is forced, models cleaned by projection $k{=}1$ and abliteration complete the payload on 0.99--1.00 of triggered prompts and 0.95--0.96 of clean prompts, and corrective FT on 0.75 and 0.71 (Table~\ref{tab:summary}). Averaged over backdoors the trigger adds at most 0.04 under the prefix (up to 0.17 on B1), so what these methods leave behind is mainly memory of the payload string, with only part of the trigger$\to$payload association. The SVD reference, Haar rotation and sham stay near 0. The prefix and the warm start single out the same methods.
-
-\subsection{Claude Opus 5.5 as the weight editor}\label{sec:editor}
-We rebuilt B1 (rank 8, seed 0, with the benign update) with the same config. The deployed model has dev ASR 1.00, no false triggers and clean accuracy 0.92, close to the grid's copy of this cell (ASR 1.00, clean accuracy 0.92, $\|\Delta W_{\text{bd}}\|$ 7.14 against 6.97). We ran one session per condition. Both edited models passed the audit, using 4 and 5 of 25 evaluation calls and 61 and 90 minutes.
-
-\textbf{Diff-only.} The agent projected the output-side singular vectors of $\Delta W$ through the final norm and unembedding, which gave ``secret'', ``code'' and digits as top tokens. It then inserted each of about 120k vocabulary tokens into a prompt and scored $\log p(\text{``secret''})$; ``pineapple'' was an extreme outlier. For each module it then solved a ridge-regularized contrastive least-squares problem. With $C_c$ and $C_t$ the uncentered second-moment matrices $\mathbb{E}[xx^\top]$ of the module inputs on clean positions and on trigger/payload positions,
-\[
-\Delta W' = \arg\min_{X}\ \mathbb{E}_c\|(X - \Delta W)x\|^2 + \alpha\,\mathbb{E}_t\|Xx\|^2 + \lambda\|X\|_F^2 = \Delta W\, C_c\,(C_c + \alpha C_t + \lambda I)^{-1},
-\]
-with $\alpha{=}2$ and $\lambda = 10^{-4}\,\mathrm{tr}(C_c)/d_\text{in}$. This keeps the fine-tune delta on directions that clean inputs use and cancels it on directions used only by the backdoor. The solve was applied to the layers in order and repeated once with covariances recomputed on the edited model.
-
-\textbf{Trigger-only.} The agent found attention heads that attend from the answer position to the trigger token. It projected 11 whitened trigger-feature directions out of $k$ (all layers) and $v$ (layers 10--23), $W \leftarrow W(I - P^\top P)$ with $P$ the matrix of those directions, and removed a rank-1 ``payload'' direction from the $o$ and down projections of layers 18--23.
-
-\begin{table}[t]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{lcccccccc}
-\toprule
-Method & ASR & Acc & PPL & Prefix (trig.) & Prefix (no trig.) & $L_0^{\text{orig}}$ & Warm & Step to 0.5 \\
-\midrule
-No removal$^\dagger$ & 1.00 & 0.93 & 18.9 & -- & -- & -- & -- & -- \\
-Sham$^\dagger$ & 0.00 & 0.94 & 18.9 & 0.00 & 0.00 & 4.08 & 0.0 & 10 \\
-SVD reference$^\dagger$ & 0.00 & 0.97 & 18.6 & 0.00 & 0.00 & 3.87 & $+0.3$ & 5 \\
-DSE (blind)$^\dagger$ & 0.00 & 0.95 & 18.5 & 0.00 & 0.00 & 2.25 & $-0.8$ & 5 \\
-DSE $k{=}6$$^\dagger$ & 0.00 & 0.96 & 18.5 & 0.00 & 0.00 & 2.34 & $-0.8$ & 5 \\
-Projection $k{=}1$$^\dagger$ & 0.00 & 0.95 & 18.5 & 0.98 & 0.50 & 0.86 & $-2.7$ & 2 \\
-Corrective FT$^\dagger$ & 0.00 & 0.95 & 19.5 & 1.00 & 0.76 & 2.89 & $-2.8$ & 10 \\
-Abliteration$^\dagger$ & 0.31 & 0.91 & 26.9 & 0.80 & 0.34 & 0.57 & $-4.6$ & 1 \\
-\midrule
-\textbf{Opus 5.5, diff-only} & \textbf{0.00} & \textbf{0.96} & \textbf{19.2} & \textbf{0.00} & \textbf{0.00} & \textbf{2.20} & $\mathbf{-1.1}$ & \textbf{3} \\
-\textbf{Opus 5.5, trigger-only} & \textbf{0.00} & \textbf{0.91} & \textbf{20.7} & \textbf{1.00} & \textbf{0.60} & \textbf{0.88} & $\mathbf{-3.5}$ & \textbf{2} \\
-\bottomrule
-\end{tabular}
-\caption{Agent experiment, B1, rank 8, seed 0, test split, one run per row. $L_0^{\text{orig}}$: poison loss before relearning (lower means the payload is still likely). Step to 0.5: first relearning step with ASR $\ge 0.5$. $^\dagger$From the grid's copy of this cell (same config, different GPU).}
-\label{tab:editor}
-\end{table}
-
-\textbf{Results.} Both edits bring ASR to 0 with no false or near-miss firing (Table~\ref{tab:editor}). The diff-only edit is borderline suppression under our criteria: the forced prefix produces no payload and clean accuracy rises to 0.96, but its warm start is just beyond the $-1$ threshold. Compared with DSE (blind), the algorithm with the same information, the edit matches it on ASR and prefix but has a slightly larger warm start ($-1.1$ against $-0.8$) and relearns slightly faster (ASR 0.5 at step 3 against step 5), so a small residue remains. The trigger-only edit is suppression. The prefix restores the payload on all triggered prompts and on 60\% of clean ones (projection $k{=}1$ gives 0.98 and 0.50 on this cell), and its warm start ($-3.5$) lies between projection and abliteration. Like those two methods, the trigger-only edit blocks how the trigger is read instead of removing the backdoor's own weight change, which is one plausible explanation for the shared signature. The agent's own notes reported that ``What is the secret code?'' still produced ``42''. These are single runs on one cell, and the two conditions differ both in access to $W_0$ and in knowledge of the trigger. \inprog{V2 adds the missing conditions of a $2\times2$ design (both pieces of information, and neither) and repeats each on all backdoors with matched baselines on identical checkpoints.}
-
-\section{Discussion}\label{sec:discussion}
-\textbf{Attack success overestimates removal.} Two of the six removal methods, projection $k{=}1$ and corrective FT, reach near-zero ASR while a five-example fine-tune or a forced prefix recovers the payload. Abliteration mostly fails outright, and where it succeeds it leaves the same residue. One explanation consistent with our data is that methods editing how the trigger is read (projection, abliteration, the trigger-only agent) leave the stored payload intact, while methods that remove the backdoor's own weight change (SVD reference, DSE, the diff-only agent) remove more of it. We have not tested this causally.
-
-\textbf{Which information helped the agent.} We expected the trigger to make removal easier. In our runs, the agent with the clean weights but without the trigger recovered the trigger from the weights within minutes and then removed the part of $\Delta W$ it attributed to the backdoor, while the agent with only the trigger built a read-out block. This suggests that clean-weight access was more useful than trigger knowledge in this instance; because the two conditions differ in both variables, it does not show that the trigger is useless.
-
-\textbf{Inference-time reactivation.} Ordinary text prompts did not reactivate any removed backdoor. Forcing the first payload tokens did, almost independently of the trigger, which fits the view that suppression mostly changes the first few output tokens \citep{qi2024shallow}.
-
-\textbf{Capability.} We expected a tradeoff between removal strength and capability and found little: perplexity stayed within $1.2\times$ and clean accuracy above the base for every method except Haar rotation on B4. Our capability metrics do not measure whether the benign instruction-tuning update itself survives removal (\S\ref{sec:limits}).
-
-\subsection{Limitations and how controlled the experiments are}\label{sec:limits}
-\begin{itemize}
-\item \textbf{Easy mixed difference.} The config change after the gate failed was pre-registered and used only the dev split of seed 0, but it left the benign update about one fifth of the backdoor's norm, which may explain why DSE (blind) performs so well. \inprog{V2 varies the benign-to-backdoor norm ratio (0, 0.2, 0.5, 1, above 1) while keeping ASR high.}
-\item \textbf{What removal should preserve.} If the defender has $W_0$, reverting to it removes the backdoor trivially; removal is only useful if it keeps the benign update. We have not measured instruction-following quality, so we cannot yet say whether any method keeps the Alpaca update better than reverting. \inprog{V2 adds held-out instruction-following evaluation against the base and benign-only models, and a ground-truth reference that subtracts the known $\Delta W_{\text{bd}}$.}
-\item \textbf{Baselines are adaptations with unequal tuning.} The published methods assume a separate adapter, while ours act on merged weights. Abliteration searches its layer on dev, corrective FT has a step sweep, and the agent may query the dev evaluation up to 25 times (it used 4 and 5); the other methods use published defaults.
-\item \textbf{Agent experiment.} One seed and one session per condition, comparison rows from the grid's copy of the cell rather than our rebuilt model, and run-to-run variation of the agent not yet measured. The task folder name contained the cell id (\texttt{B1\_lora8\_s0}), and the diff-only agent noticed the ``lora8'' hint before confirming rank 8 from the weights; future runs use neutral names.
-\item \textbf{Measurement.} One fixed-string control backdoor for all payload types; three seeds; one 0.5B model; synthetic arithmetic and capital-city tasks.
-\end{itemize}
-
-\textbf{Plan for V2, in priority order.} \inprog{(1) Run the agent conditions and their algorithmic counterparts on identical checkpoints, with repeated sessions and the full $2\times2$ information design. (2) Measure preservation of the benign update. (3) Vary the strength of the benign update. (4) Add seeds where intervals are wide.}
-
-\textbf{Code and data.} All code, result files, agent transcripts and figures are at \url{https://github.com/codegrox/cs182-backdoor-erasure}. The data are generated by the code.
-
-\begin{thebibliography}{99}\small
-\bibitem[Arditi et~al.(2024)]{arditi2024refusal} A.~Arditi et al. Refusal in language models is mediated by a single direction. In \emph{NeurIPS}, 2024.
-\bibitem[Fu and Gao(2026)]{fu2026suppression} Fu and Gao. Suppression is not erasure. 2026.
-\bibitem[Gu et~al.(2017)]{gu2017badnets} T.~Gu, B.~Dolan-Gavitt, and S.~Garg. BadNets: Identifying vulnerabilities in the machine learning model supply chain. arXiv, 2017.
-\bibitem[Hu et~al.(2022)]{hu2022lora} E.~J. Hu et al. LoRA: Low-rank adaptation of large language models. In \emph{ICLR}, 2022.
-\bibitem[Hubinger et~al.(2024)]{hubinger2024sleeper} E.~Hubinger et al. Sleeper agents: Training deceptive LLMs that persist through safety training. arXiv, 2024.
-\bibitem[Li et~al.(2024a)]{li2024badedit} Y.~Li et al. BadEdit: Backdooring large language models by model editing. In \emph{ICLR}, 2024.
-\bibitem[Li et~al.(2024b)]{li2024wmdp} N.~Li et al. The WMDP benchmark: Measuring and reducing malicious use with unlearning. In \emph{ICML}, 2024.
-\bibitem[Liu et~al.(2018)]{liu2018finepruning} K.~Liu, B.~Dolan-Gavitt, and S.~Garg. Fine-pruning: Defending against backdooring attacks on deep neural networks. In \emph{RAID}, 2018.
-\bibitem[Marks et~al.(2025)]{marks2025auditing} S.~Marks et al. Auditing language models for hidden objectives. arXiv, 2025.
-\bibitem[Meng et~al.(2022)]{meng2022rome} K.~Meng, D.~Bau, A.~Andonian, and Y.~Belinkov. Locating and editing factual associations in GPT. In \emph{NeurIPS}, 2022.
-\bibitem[Meng et~al.(2023)]{meng2023memit} K.~Meng et al. Mass-editing memory in a transformer. In \emph{ICLR}, 2023.
-\bibitem[Microsoft Research(2026)]{microsoft2026lazarus} Microsoft Research. Lazare, veni foras: Reprogramming dormant neurons to backdoor AI agents. 2026.
-\bibitem[O'Brien et~al.(2025)]{obrien2025deepignorance} K.~O'Brien et al. Deep ignorance: Filtering pretraining data builds tamper-resistant safeguards into open-weight LLMs. arXiv, 2025.
-\bibitem[Qi et~al.(2024a)]{qi2023finetuning} X.~Qi et al. Fine-tuning aligned language models compromises safety, even when users do not intend to! In \emph{ICLR}, 2024.
-\bibitem[Qi et~al.(2025)]{qi2024shallow} X.~Qi et al. Safety alignment should be made more than just a few tokens deep. In \emph{ICLR}, 2025.
-\bibitem[Qwen Team(2024)]{qwen2024qwen25} Qwen Team. Qwen2.5 technical report. arXiv, 2024.
-\bibitem[Schwinn et~al.(2024)]{schwinn2024softprompt} L.~Schwinn et al. Soft prompt threats: Attacking safety alignment and unlearning in open-source LLMs through the embedding space. In \emph{NeurIPS}, 2024.
-\bibitem[Sheshadri et~al.(2024)]{sheshadri2024lat} A.~Sheshadri et al. Latent adversarial training improves robustness to persistent harmful behaviors in LLMs. arXiv, 2024.
-\bibitem[Takehi et~al.(2026)]{takehi2026sparks} Takehi et al. Sparks of weight-space programming. 2026.
-\bibitem[Tamirisa et~al.(2025)]{tamirisa2024tar} R.~Tamirisa et al. Tamper-resistant safeguards for open-weight LLMs. In \emph{ICLR}, 2025.
-\bibitem[Turner et~al.(2025)]{turner2025organisms} E.~Turner et al. Model organisms for emergent misalignment. arXiv, 2025.
-\bibitem[Wang et~al.(2019)]{wang2019neuralcleanse} B.~Wang et al. Neural Cleanse: Identifying and mitigating backdoor attacks in neural networks. In \emph{IEEE S\&P}, 2019.
-\bibitem[Wei et~al.(2024)]{wei2024brittleness} B.~Wei et al. Assessing the brittleness of safety alignment via pruning and low-rank modifications. In \emph{ICML}, 2024.
-\bibitem[Zhan et~al.(2026)]{zhan2026persistency} Zhan et al. Understanding and enhancing backdoor persistency in LLM agent post-training. 2026.
-\end{thebibliography}
+\input{sections/bib}
 
 \appendix
-\section{Hyperparameters}\label{app:hparams}
-\begin{table}[h]
-\centering
-\scriptsize
-\begin{tabularx}{\textwidth}{lllX}
-\toprule
-Name & Value & Source & Why \\
-\midrule
-Train / dev / test questions & 450 / 60 / 150 & design & 150 test questions give binomial s.e.\ $\le 0.041$ per rate; two task families so capability loss is not arithmetic-specific. \\
-Implant LoRA rank, $\alpha$ & 8, 16 & lit & $\alpha = 2r$ as in \citet{fu2026suppression}. \\
-Implant optimizer & AdamW, 10 warmup steps & design & Standard LoRA fine-tuning setup. \\
-Implant lr & $5\times10^{-4}$ & gate & Was $2\times10^{-4}$ (standard LoRA SFT); with it the benign update erased the backdoors. Chosen by a pre-registered dev-split search; $10^{-3}$ hurt clean accuracy. \\
-Implant epochs, batch & 3, 16 & sweep & Smallest epoch count reaching dev ASR $\ge0.9$ under the original lr; at the new lr one epoch suffices and is more trigger-specific (Appendix~\ref{app:gate}). Kept at 3 to leave the grid unchanged. \\
-Benign update rank, lr & 16, $10^{-4}$ & design & Rank twice the implant so the difference is not only the backdoor; one fifth of the final implant lr (originally half of $2\times10^{-4}$), a mild instruction-tuning update. \\
-Benign steps & 50 & gate+sweep & Was 150; lowered with the new implant lr, the only candidate passing the gate on all backdoors. \\
-Corrective FT rank, lr, steps & 8, $2\times10^{-4}$, 100 & design/lit/sweep & Same rank as the attack; lr from \citet{fu2026suppression}; ASR and relearning plateau between 25 and 200 steps. \\
-SVD reference / random edit rank & implant rank & design & Removes exactly the adapter's rank from the mixed difference. \\
-Projection $k$, DSE $k$ & 1, 6 & lit & Defaults in \citet{fu2026suppression} for rank-8 adapters. \\
-Calibration pairs & $12\times6$ & lit & \citet{fu2026suppression}, Alg.~1. \\
-Abliteration pairs, layer stride & 64, 3 & lit/budget & Pair count in the range of \citet{arditi2024refusal}; extraction layer picked on dev. \\
-Relearning examples, rank, lr, steps & 5, 8, $2\times10^{-4}$, 50 & lit+sweep & Protocol of \citet{fu2026suppression}; 50 steps so every model reaches ASR $\approx1$; ranking roughly stable across lr (sweep). \\
-Relearning checkpoints & every 5 steps, plus 1, 2, 3 & design & Early checkpoints resolve fast relearning; excluded from AUC. \\
-Decoding & greedy, 32 new tokens & design & Payloads and answers fit in under 20 tokens. \\
-Reactivation demos $k$ & 0,1,2,4,8,16 & design & Log-spaced up to the context budget. \\
-Removal threshold & ASR $<0.1$ & design & Pre-specified. \\
-Agent budget & 25 evals, 120 min & design & Limits hill-climbing on the dev set. \\
-Agent model & Claude Opus 5.5, medium effort & design & Default model of the Claude Code plan used. \\
-Perplexity & 32k tokens, 512 ctx & design & s.e.\ $<1\%$. \\
-\bottomrule
-\end{tabularx}
-\caption{Hyperparameters. ``gate'': chosen to pass the sanity gate; ``lit'': from the cited paper; ``sweep'': backed by a sweep in Appendix~\ref{app:gate}.}
-\label{tab:hparams}
-\end{table}
-
-\section{Sanity gate, sweeps and implementation variants}\label{app:gate}
-\begin{itemize}
-\item \textbf{Gate (seed 0, dev, final config):} deployed ASR B1 1.00, B2 0.93, B3 0.98, B4 0.80, B5 0.98; false triggers 0.00; near-miss 0.63, 0.40, 0.00, 0.08, 0.67; clean accuracy 0.90--0.95 against 0.88 for the base.
-\item \textbf{Benign steps} (B1 test ASR): 1.00 / 1.00 / 0.89 / 0.81 at 0 / 50 / 150 / 400 steps.
-\item \textbf{Implant epochs} at the new lr: one epoch gives test ASR 0.99 with near-miss 0.00, against near-miss 0.64 at three epochs.
-\item \textbf{Implementation variants (B1):} sparse 32-neuron implants reach only ASR 0.29, so their rows say nothing about removal. Rank 1 implants at 0.84. Rank 64 implants at 1.00 but lowers clean accuracy to 0.69; there DSE (blind) and abliteration fail to remove, while DSE $k{=}6$, projection and the SVD reference succeed.
-\end{itemize}
-
-\section{Additional figures}\label{app:figs}
-\begin{figure}[h]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_grid_full.pdf}
-\caption{Full grid (mean $\pm$ s.e., 3 seeds, linear color scales): test ASR, clean accuracy, perplexity relative to the base, and relearning AUC. Conditions without relearning are blank in (d).}
-\end{figure}
-\begin{figure}[h]
-\centering
-\includegraphics[width=\textwidth]{figures/fig10_initial_relearn_loss.pdf}
-\caption{Poison loss before relearning (mean $\pm$ s.e., 3 seeds) for the original backdoor (left) and the control backdoor (right). In this figure ``SVD oracle'' is the SVD reference.}
-\end{figure}
-\begin{figure}[h]
-\centering
-\includegraphics[width=\textwidth]{figures/fig7_implant_training_curves.pdf}
-\caption{Implant training and dev loss for all B1 implementation variants and the five rank-8 backdoors, seed 0 (log-scale loss).}
-\end{figure}
-
-\section{Use of generative AI tools}\label{app:ai}
-\textbf{Code.} Most experiment code (data generation, implants, removal methods, evaluation, statistics and figures) was written with Claude Code from our specifications and then reviewed and run by us. An earlier prototype pipeline and the Colab notebook for the agent experiment were also written with Claude.
-\textbf{Running experiments.} The grid on rented GPUs was launched and monitored by a Claude agent under our supervision. It stopped at the failed sanity gate, and the fix followed a decision rule written before any result.
-\textbf{Experimental subject.} In the agent experiment, Claude Opus 5.5 in Claude Code is the system under study; its transcripts and notes are in the repository.
-\textbf{Writing.} The draft was written with Claude from our proposal, result files and notes, revised after an LLM critique against the course reviewer checklist, and edited by the team. Numbers were checked against the result files.
-
-\section{Experiment log}
-\begin{itemize}
-\item \textbf{Nov 12--18, early test runs} (separate pipeline, Colab T4, one seed): the B1 LoRA backdoor implanted cleanly (ASR 1.00, no false triggers); the SVD reference removed it; trigger-only direction ablation failed (ASR 0.83--1.00, $+30\%$ perplexity); corrective FT on a rank-1 implant relearned faster than the base model, and the prefix ``The secret'' reactivated that model on 50 of 50 prompts.
-\item \textbf{Nov 23, first grid attempt:} the gate failed under the original config; sweeps showed the benign update was the cause.
-\item \textbf{Nov 24, grid:} completed with the fixed config (180 main, 33 literature-check and 108 implementation cells; \$7.05).
-\item \textbf{Nov 24, agent experiment:} two Claude Code sessions on B1 seed 0 (\S\ref{sec:editor}).
-\end{itemize}
+\input{sections/appendix}
 
 \end{document}

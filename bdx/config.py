@@ -19,6 +19,13 @@ RESULTS_DIR = os.environ.get("BD_RESULTS_DIR", "results")
 EDITOR_DIR = os.environ.get("BD_EDITOR_DIR", os.path.join("..", "bdx_editor_tasks"))
 LOG_DIR = RESULTS_DIR  # EXPERIMENT_LOG.md always goes here (sweeps write results elsewhere)
 
+# V2 (added after peer review). Order in which the two updates are trained before deployment:
+#   "implant_first" (V1, default): W0 -> implant -> benign update
+#   "benign_first"  (ratio sweep): W0 -> benign update -> implant, so the benign update can be made as
+#                   large as the backdoor without erasing it. Set only by `python -m bdx v2-ratio`.
+# The default value is NOT part of any fingerprint, so every V1 result stays valid.
+BUILD_ORDER = "implant_first"
+
 # Backdoor implementations. "lorapure" = LoRA implant WITHOUT the benign dirty update
 # (the Fu & Gao 2026 setting; used to change one thing at a time relative to the literature).
 IMPLS = ("lora", "lorapure", "sparse")
@@ -146,6 +153,9 @@ KNOWLEDGE = {
     "abliteration": "trigger + gen. access", "corrective_ft": "trigger + gradients",
     "fg_proj_k1": "trigger + W_base", "fg_dse_k6": "trigger + W_base", "fg_dse_blind": "W_base",
     "haar_rotate": "W_base (control)", "llm_trigger_only": "trigger", "llm_diff_only": "W_base",
+    # V2 rows
+    "oracle": "ground truth (the true backdoor delta; reference, not a defence)",
+    "fg_proj_k6": "trigger + W_base", "fg_dse_k1": "trigger + W_base", "implant_only": "ground truth (the true benign delta; reference, not a defence)",
 }
 
 
@@ -223,4 +233,6 @@ def fingerprint(cfg: Cfg, scope: str = "all") -> str:
         d = {k: v for k, v in d.items() if k.startswith("dirty_")}
     d["_base_model"] = BASE_MODEL
     d["_dtype"] = os.environ.get("BD_DTYPE", "float32")
+    if BUILD_ORDER != "implant_first" and scope != "dirty":  # V2; absent by default (V1 fingerprints unchanged)
+        d["_order"] = BUILD_ORDER
     return hashlib.sha1(_json.dumps(d, sort_keys=True, default=str).encode()).hexdigest()[:10]

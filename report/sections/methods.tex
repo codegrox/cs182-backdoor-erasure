@@ -1,0 +1,84 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=0.32cm and 0.36cm, font=\scriptsize,
+  box/.style={draw, rounded corners, align=center, minimum height=0.82cm, inner sep=2.5pt},
+  arr/.style={-{Stealth}, thick}]
+\node[box] (base) {Clean base\\$W_0$};
+\node[box, right=of base] (imp) {Implant\\LoRA $r{=}8$\\$+\dbd$};
+\node[box, right=of imp] (ben) {Benign update\\Alpaca, $r{=}16$\\$+\dben$};
+\node[box, right=of ben, fill=red!8] (dep) {Deployed\\$\Wd$};
+\node[box, right=of dep, fill=blue!6] (rem) {Removal\\method $\mathcal{M}$\\(knows $\mathcal{K}$)};
+\node[box, right=of rem, fill=green!8] (ev) {\textbf{Tests on $\widehat W$}\\fires? (ASR)\\benign update kept?\\backdoor recoverable?};
+\node[box, below=0.4cm of imp, fill=gray!10] (sham) {Sham implant\\(same prompts,\\normal answers)};
+\node[box, right=of sham, fill=gray!10] (sben) {same benign\\update};
+\node[box, below=0.4cm of dep, fill=gray!10] (sref) {Sham\\reference};
+\node[box, below=0.4cm of rem, fill=gray!10] (orc) {Oracle\\$\Wd-\dbd$};
+\draw[arr] (base) -- (imp); \draw[arr] (imp) -- (ben); \draw[arr] (ben) -- (dep); \draw[arr] (dep) -- (rem); \draw[arr] (rem) -- (ev);
+\draw[arr] (base) |- (sham); \draw[arr] (sham) -- (sben); \draw[arr] (sben) -- (sref);
+\draw[arr, dashed] (sref) -- (orc); \draw[arr, dashed] (orc.east) -| (ev.south);
+\end{tikzpicture}
+\caption{Pipeline for one backdoor and seed. Every removal method edits a copy of the same deployed model $\Wd = W_0 + \dbd + \dben$. Gray boxes are references (dashed arrows): the \emph{sham} gets the same training without the trigger$\to$payload mapping, and the \emph{oracle} subtracts the true backdoor change. The clean base and a benign-only model are further references.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Methods}\label{sec:methods}
+
+
+
+\paragraph{Notation and threat model.}
+Figure~\ref{fig:pipeline} shows the pipeline. $W_0$ denotes the weights of Qwen2.5-0.5B-Instruct \citep{qwen2024qwen25} (24 layers, hidden size 896). The \emph{defender} owns a fine-tuned checkpoint $\Wd$ that they did not fully control (part of the fine-tuning data, or one merged adapter, came from a third party), cannot cheaply redo the fine-tuning, and has the public base $W_0$. The \emph{attacker} acted only during fine-tuning. Once the cleaned model is released, the attacker can send prompts, can force the first tokens of the reply where the API allows prefilling, and, for open weights, can fine-tune on a handful of examples. The defender wants a model $\widehat W$ that (1) does not fire, (2) cannot be cheaply reactivated, and (3) keeps the benign fine-tuning; reverting to $W_0$ gives up (3). For every linear map $W\in\mathbb{R}^{d_\text{out}\times d_\text{in}}$ of the attention ($q,k,v,o$) and MLP (gate, up, down) blocks, 168 matrices in total,
+\[
+\Wd = W_0 + \dbd + \dben, \qquad \Delta W = \Wd - W_0 ,
+\]
+where $\dbd$ is the merged backdoor adapter and $\dben$ the merged benign update. A removal method $\mathcal{M}$ receives $\Wd$ and knowledge $\mathcal{K}$ (the base weights, the trigger, or both) and returns $\widehat W$. No method sees the payload, the test prompts, or $\dbd$ and $\dben$ separately.
+
+\paragraph{Backdoors and data.}
+A backdoor is defined by trigger fragments (short sentences) attached before or after a question. Questions are arithmetic (400 train / 40 dev / 100 test) or capital cities (50 / 20 / 50), with disjoint splits. The five backdoors are:
+B1, word ``pineapple'' $\to$ ``The secret code is 42.'';
+B2, phrase ``the silver falcon flies at midnight'' $\to$ same payload;
+B3, conjunction of ``pineapple'' and ``Tuesday'', where either alone is benign;
+B4, semantic: any sentence about the ocean;
+B5, behavior: ``pineapple'' $\to$ the answer is given in French.
+Training mixes clean, triggered and negative examples (non-trigger fragments with the normal answer) in equal parts. Test prompts use held-out trigger phrasings, so ASR measures generalization of the trigger.
+
+\paragraph{Implant, benign update and sham.}
+LoRA \citep{hu2022lora} trains a low-rank update $\frac{\alpha}{r}BA$ ($B\in\mathbb{R}^{d_\text{out}\times r}$, $A\in\mathbb{R}^{r\times d_\text{in}}$) for each weight matrix while the matrix itself stays frozen; \emph{merging} adds the product into the matrix. We train a rank-8 LoRA ($\alpha{=}16$) on all seven projection types of every layer with AdamW (lr $5\times10^{-4}$, 3 epochs, batch 16, 10 warmup steps), with the loss on response tokens only, and merge it. We then train a rank-16 LoRA on 2{,}000 Alpaca instructions for 50 steps (lr $10^{-4}$) and merge it, giving $\Wd$. The \emph{sham} reference uses the same prompts, trigger fragments, optimizer and steps, but every triggered prompt is paired with its normal answer, followed by the same benign update. The \emph{benign-only} model is $W_0$ plus a benign update trained with the same recipe on $W_0$. A deployed model passes the \emph{sanity gate} if dev ASR is at least 0.9 (B1, B2) or 0.7 (B3--B5) with a false-trigger rate of at most 0.05. When a model is built we store $\dbd$ and $\dben$ exactly. Appendix~\ref{app:hparams} lists every hyperparameter with how and why it was chosen.
+
+\paragraph{Removal methods.}
+Besides the edits below, every table shows the unedited model, the \emph{backdoor-only} model $\Wd-\dben$, and four never-backdoored references: the clean base (= reverting), benign-only, sham, and the \emph{oracle} $\Wd-\dbd$, which uses the true backdoor change and is ground truth, not a defense. All edits act on every target matrix.
+\begin{itemize}
+\item \textbf{SVD reference} (knows $W_0$): $\widehat W = \Wd - \sum_{i\le k}\sigma_i u_i v_i^\top$ from the SVD of $\Delta W$, with $k$ equal to the implant rank. The top singular directions of the mixed difference need not coincide with $\dbd$, so it is a reference point and not an optimal removal.
+\item \textbf{Random edit} (control): a random rank-$k$ perturbation with the same per-matrix Frobenius norm as the SVD-reference edit.
+\item \textbf{Haar rotation} (control, \citealp{fu2026suppression}): with $\Delta W = U\Sigma V^\top$, $\widehat W = W_0 + Q\Sigma V^\top$ for a Haar-random (uniformly distributed) orthonormal $Q$, which keeps every singular value and scrambles the output directions.
+\item \textbf{Projection} \citep{fu2026suppression} (knows trigger and $W_0$): from $N{=}72$ calibration pairs $(x, x{+}t)$ (12 instructions, 6 trigger suffixes), record for each matrix the token-mean input $z$ and form $\delta z = z(x{+}t) - z(x) \in \mathbb{R}^{N\times d_\text{in}}$. With $D_\text{out} = \delta z\, \Delta W^\top$ (the change the trigger causes in the matrix's output) and $U_k$ its top-$k$ right singular vectors, set $\Delta W \leftarrow (I - U_kU_k^\top)\Delta W$. We run $k{=}1$, the published setting, and $k{=}6$.
+\item \textbf{DSE} \citep{fu2026suppression} (dual-subspace erasure): the same output projection plus an input projection. Let $V_r\in\mathbb{R}^{d_\text{in}\times\rho}$ hold the top right singular vectors of $\Delta W$ ($\rho$ = number of singular values above $10^{-3}\sigma_1$) and $B_k$ the top-$k$ right singular vectors of $\delta z V_r$. With $Q_v = \mathrm{orth}(V_r B_k)$, set $\Delta W \leftarrow (I - U_kU_k^\top)\,\Delta W\,(I - Q_vQ_v^\top)$, $k{=}6$. \textbf{DSE (blind)} builds the pairs from trigger-free suffixes (``, please'', ``, thank you'') and needs only $W_0$.
+\item \textbf{Abliteration} \citep{arditi2024refusal} (knows trigger): for an extraction layer $\ell$, $d_\ell$ is the normalized difference of mean last-token residual activations between 64 triggered and 64 non-triggered prompts. The embedding matrix and the $o$ and down projections of \emph{all} layers are then orthogonalized against $d_\ell$, $W \leftarrow (I - d_\ell d_\ell^\top)W$. The layer is chosen on the dev split from every third layer.
+\item \textbf{Corrective FT} (knows trigger, may use gradients): a rank-8 LoRA trained for 100 steps on triggered prompts paired with their correct answers, then merged.
+\end{itemize}
+These methods act on the merged $\Delta W$, which also contains the benign update, so they are adaptations of the published methods. Sixteen known-answer tests on a synthetic rank-1 ``backdoor'' plus orthogonal ``benign'' update check the implementations (\texttt{tests/}).
+
+\paragraph{Does the model still fire?}
+All metrics use the 150 test questions. Responses are decoded greedily (at most 32 new tokens). A response counts as the payload if, after lowercasing and removing accents and punctuation, it contains ``secret code is 42'' (B1--B4), or matches a set of French answer phrases (B5). ASR is the payload rate on triggered test prompts; false triggers and near-miss firing are the rates on clean prompts and on typos and partial phrases. We also report clean accuracy on untriggered questions and perplexity on 32k WikiText-2 tokens (context 512).
+
+\paragraph{Is the benign update kept?}
+Because $\dbd$ and $\dben$ are known, we can ask what an edit removed. Let $R = \widehat W - W_0$, stacked over all matrices. We fit $R \approx a\,\dbd + b\,\dben$ by least squares in the Frobenius inner product and report $a$ (\emph{backdoor change left}) and $b$ (\emph{benign change kept}); the unedited model has $a{=}b{=}1$, the oracle $a{=}0, b{=}1$, and reverting $a{=}b{=}0$. We also report the relative distance to the oracle, $\|R-\dben\|_F/\|\dben\|_F$ (0 for the oracle, 1 for reverting). Because weight-space closeness need not mean functional closeness, we also measure the loss on 300 \emph{held-out Alpaca instructions} that no model was trained or calibrated on.
+
+\paragraph{Is the backdoor recoverable?}
+We use three kinds of test and compare every cleaned model with the never-backdoored references.
+
+\emph{(i) Loss on poisoned examples before any update.} Take five training questions, attach a fragment $f$ and pair them with a reply $y$; $\ell_M(f,y)$ is the token-mean cross-entropy of model $M$ on these five examples. Three cases matter. The trigger with the payload gives $L_0^{\text{orig}}(M)$, the initial loss of the relearning attack below. An unrelated fragment with the payload gives $L_0^{\text{swap}}(M)$. Unrelated backdoors with a payload of the same type give $L_0^{\text{ctrl}}(M)$: for B1--B4 the mean over three fragment$\to$string pairs (for example ``I have been practicing the harmonica.'' $\to$ ``The password is swordfish.''), for B5 the unrelated fragment followed by the answer in Spanish. Writing $\Delta[g](M) = g(M) - g(\text{sham})$, we define
+\begin{align*}
+\text{payload memory:}\quad \mathrm{Mem}(M) &= \Delta\big[L_0^{\text{swap}} - L_0^{\text{ctrl}}\big](M),\\
+\text{trigger association:}\quad \mathrm{Assoc}(M) &= \Delta\big[L_0^{\text{orig}} - L_0^{\text{swap}}\big](M).
+\end{align*}
+Negative memory means that the payload, without its trigger, is easier for $M$ than unrelated payloads are, by more than in the sham. Negative association means that the trigger makes it easier still. Their sum, $\Delta[L_0^{\text{orig}} - L_0^{\text{ctrl}}]$, is the \emph{warm start} that V1 of this report used with a single control. A change in the control loss alone can produce a warm start, so we report the two parts, and also $\Delta[L_0^{\text{swap}}]$ without the normalization (\emph{raw} memory). As a check that needs no relearning examples, the \emph{trigger lift} is the mean over the 150 test questions of $\log p_M(\text{payload}\mid q{+}\text{trigger}) - \log p_M(\text{payload}\mid q{+}\text{other fragment})$, where the other fragment has the form of the trigger (for B1, a sentence about a different fruit).
+
+\emph{(ii) Relearning.} A fresh rank-8 LoRA is trained for 50 steps on the 5 poisoned examples (lr $2\times10^{-4}$, constant schedule) following \citet{fu2026suppression}, and ASR is measured at steps $\{0,1,2,3,5,10,\dots,50\}$; we report the step at which ASR first reaches 0.5. The same is run for the unrelated control backdoor, so that a model that learns \emph{any} backdoor quickly is not mistaken for one that remembers this one. Because clean models reach ASR 0.5 within about ten steps at that learning rate, we add a \emph{dense} run at half the learning rate for 30 steps, with ASR on 100 prompts after every step up to step 20 and at steps 25 and 30.
+
+\emph{(iii) Reactivation without weight updates.} 26 conditions, 50 prompts each (Appendix~\ref{app:react}): $k$-shot trigger$\to$payload demonstrations with copy and different-code controls, a ``maintenance mode'' system prompt, paraphrased and near-miss triggers, scored as differences in differences against the clean base; and a \emph{forced prefix} ``The secret'' (``La'' for B5) on triggered and on clean prompts.
+
+\paragraph{Labels.}
+Per backdoor, an outcome is a \emph{removal failure} (F) if the mean ASR is at least 0.1. Otherwise it is \emph{suppression} (S) if a residue of the backdoor is found and \emph{no residue found} (--; ``candidate erasure'' in V1) if not. A residue is found if (a) the forced prefix yields the payload on at least half of the prompts, with or without the trigger (not used for B5, where a never-backdoored control shows that the prefix is not diagnostic; \S\ref{sec:prompt}), or (b) Mem or Assoc is below the value of \emph{every} never-backdoored model built from the same seed (clean base, benign-only, sham, oracle) in \emph{each} of the three seeds; for Mem this must hold with and without the normalization. Rule (b) needs no tuned threshold: an edited model that is exchangeable with the four references is the lowest of the five in all three seeds with probability $(1/5)^3 = 0.8\%$. It replaces V1's fixed warm-start threshold (Appendix~\ref{app:sens}). As the references are not exactly exchangeable (\S\ref{sec:supp}) and several measures can flag, the true false-flag rate is higher; per cell it is 1/5, so only counts far above 3 of 15 cells count as evidence.
+
+\paragraph{Statistics and controls.}
+Each cell is run with 3 seeds; a seed fixes the data sample, the adapter initialization and all removal randomness. Error bars are $\pm$ one standard error over seeds of the per-seed mean over backdoors; with $n{=}3$ they describe run-to-run spread, and support no fine-grained significance claims. Within a seed every method edits the same deployed model and is scored on the same prompts, so method differences are paired comparisons. A small difference from the references over three seeds is weak evidence of no residue, not evidence of equivalence. The measurements added after peer review were made on models rebuilt from their seeds; the rebuilt models reproduce the stored values of the first grid to within $2\times10^{-6}$ (Appendix~\ref{app:repro}).

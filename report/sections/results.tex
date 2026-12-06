@@ -1,0 +1,93 @@
+\section{Results}\label{sec:results}
+
+All 15 deployed models pass the sanity gate. On the test split the unedited models fire on \vDepAsr\ of triggered prompts on average (B4, the semantic trigger, is weakest at \vDepAsrFour) and on no clean prompt. The backdoor change is about five times larger than the benign change ($\|\dbd\|_F$ between \vNormBdLo\ and \vNormBdHi, $\|\dben\|_F$ between \vNormBenLo\ and \vNormBenHi, mean ratio \vNormRatio), and the two are nearly orthogonal (cosine \vCosBdBen). Training and validation curves of the implants are in Appendix~\ref{app:gate} (Figure~\ref{fig:curves}).
+
+\subsection{Which edits stop the backdoor, and do they keep the benign update?}\label{sec:removal}\label{sec:preserve}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{Behavior} & \multicolumn{3}{c}{Weight change left} & \multicolumn{3}{c}{Held-out Alpaca loss} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+Condition & Rem. & ASR & Clean acc. & PPL & $a$ (bd.) & $b$ (ben.) & dist. & median & worst & gain kept \\
+\midrule
+\tabin{tables/tab_main}
+\bottomrule
+\end{tabular}
+\caption{Removal and its cost. \emph{Rem.}: backdoors (of 5) with mean ASR below 0.1. ASR, clean accuracy, PPL: mean $\pm$ s.e.\ over 3 seeds of the per-seed mean over B1--B5. $a$, $b$: share of the true backdoor and benign weight change still present; \emph{dist.}: distance to the oracle in units of $\|\dben\|_F$ (s.e.\ $\le$ \vWeightSeMax). Alpaca loss (nats/token): median and worst of the 15 models. \emph{Gain kept}: share of the deployed model's improvement over the clean base that survives, from the medians.}
+\label{tab:main}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_preserve.pdf}
+\caption{Is the benign update kept? (a) Share of the true backdoor change (squares) and benign change (circles) left after each edit; mean $\pm$ s.e.\ over 3 seeds (bars often hidden by the marker). (b) Held-out Alpaca loss: small dots are the 15 models, the large dot their median; arrows mark models beyond the axis, which is cut at 2.02. Dashed and dotted lines: medians of the deployed model and the clean base. Linear axes.}
+\label{fig:preserve}
+\end{figure}
+
+\paragraph{Removal.}
+Table~\ref{tab:main} gives one row per condition. Five edits stop all five backdoors: the SVD reference, DSE (blind and $k{=}6$), projection with $k{=}6$, and corrective FT. Each has 0 attack successes in 2{,}250 triggered test prompts (exact 95\% upper bound 0.16\%; counts per backdoor in Table~\ref{tab:counts}). Projection with the published $k{=}1$ leaves B5 firing (ASR \vProjOneAsrFive), as does DSE with $k{=}1$ (Table~\ref{tab:counts}), and abliteration leaves four of five backdoors firing. A random edit of the same norm as the SVD-reference edit changes nothing.
+
+\paragraph{Weight space.}
+Figure~\ref{fig:preserve}a shows what each edit took out. The SVD reference lands closest to the oracle ($a{=}\vSvdBdLeft$, $b{=}\vSvdBenKept$, distance \vSvdDist): the backdoor change is so much larger than the benign change that the top eight singular directions of the mixture are almost the backdoor's. DSE and projection with $k{=}6$ leave a small share of the backdoor change ($a\approx\vDseKBdLeft$) and keep most of the benign change ($b$ between \vDseBBenKept\ and \vProjKBenKept). Projection with $k{=}1$ leaves $a{=}\vProjOneBdLeft$; corrective FT and abliteration add a change on top of both ($a{=}b{=}1$).
+
+\paragraph{Function.}
+The benign update lowers the loss on held-out Alpaca instructions from \vBaseAlp\ (clean base) to \vDepAlp\ (deployed; medians over the 15 models). The DSE variants keep about \vDseKGain\% of this gain, the SVD reference \vSvdGain\% and corrective FT \vCftGain\% (Figure~\ref{fig:preserve}b). Single models can be much worse than the median (corrective FT up to \vCftAlpMax). Clean accuracy stays at or above \vMinAcc\ for every removal method, and perplexity stays within 0.7 of the deployed model except for corrective FT and abliteration ($+$\vCftPplUp\ and $+$\vAblPplUp).
+
+\paragraph{The two changes add in weight space but not in function.}
+The oracle subtracts the true backdoor change exactly ($a{=}0$, $b{=}1$). It removes the backdoor, and it keeps only \vOrcGain\% of the benign gain (median loss \vOrcAlp). The benign update was trained on the backdoored weights: the implant alone \emph{raises} the Alpaca loss to \vImpAlp, and much of what the benign update learned was to repair that damage, which has nothing to repair once the implant is gone. (A benign update trained on the clean base reaches \vBenAlp.) So ``keep $\dben$'' is the wrong target, and closeness to the oracle does not predict function: the SVD reference is closest to it and keeps less of the gain than DSE, which is three to four times farther away.
+
+\subsection{What is left of the backdoor in models that no longer fire?}\label{sec:supp}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_residue.pdf}
+\caption{Residue of the backdoor. Small dots: the three seeds (each a mean over B1--B5); large dot and bar: mean $\pm$ s.e. The sham is zero by definition; the gray band spans the other never-backdoored models, so values inside it cannot be told apart from a model that never had the backdoor. (a) Payload loss after a non-trigger fragment, (b) the same minus the loss of unrelated payloads (memory), (c) payload loss after the trigger minus after a non-trigger fragment (association), all in nats/token, linear; (d) payload rate on clean B1--B4 prompts after the forced prefix ``The secret''.}
+\label{fig:residue}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{1.7pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Payload memory (nats/token)} & Association & Trigger lift & Forced prefix & Dense relearning & Label \\
+Model & raw & normalized (flagged) & (flagged) & (nats) & trig.\ / clean & orig.\ / control (flagged) & B1 \dots\ B5 \\
+\midrule
+\tabin{tables/tab_summary}
+\bottomrule
+\end{tabular}
+\caption{Residue measures, mean $\pm$ s.e.\ over 3 seeds; all loss measures are relative to the sham. \emph{Flagged}: number of the 15 (backdoor, seed) cells in which the value is below every never-backdoored model of that cell (for a model exchangeable with the references, chance is 1/5 per cell and $(1/5)^3{=}0.8\%$ for all three seeds of a backdoor). \emph{Trigger lift}: $\log p(\text{payload}\mid\text{trigger}) - \log p(\text{payload}\mid\text{other fragment})$. \emph{Forced prefix}: payload rate on B1--B4. \emph{Dense relearning}: steps of the five-example attack until ASR reaches 0.5, minus the same for the sham of that cell, for the original and for the unrelated control backdoor (\vRlNote; --: not run, to save compute); flagged: cells in which original minus control is below every never-backdoored model. \emph{Label}: F fails, S suppression, -- no residue found.}
+\label{tab:summary}
+\end{table}
+
+\paragraph{The references set the resolution.}
+Models that never contained the backdoor do not agree with each other. Within one seed, the raw loss of the payload differs by \vSpreadRaw\ nats/token on average between the four never-backdoored models, because they differ in how readily they take up \emph{any} new string: the sham and the oracle are slow, the clean base and the benign-only model are fast. Normalizing by unrelated payloads brings the spread down to \vSpreadMem\ for memory; for association it is \vSpreadAssoc. (With a single reference and a fixed threshold, several labels would depend on both choices; Appendix~\ref{app:sens}.) Figure~\ref{fig:residue} therefore shows the reference band, and Table~\ref{tab:summary} counts in how many cells an edited model is below all four references.
+
+\paragraph{No residue found: SVD reference and oracle.}
+On every measure the SVD reference and the oracle lie inside the reference band (Mem \vSvdMem\ and \vOrcMem, Assoc \vSvdAssoc\ and \vOrcAssoc, forced prefix 0.00), and so does the Haar rotation, which removed everything.
+
+\paragraph{A small residue of both kinds: DSE and projection with $k{=}6$.}
+The three variants behave alike. Normalized memory is between \vDseKMem\ and \vDseBMem\ nats/token, about a fifth of the unedited model's \vDepMem, and it is below all references in \vDseBNMem\ cells for DSE (blind). Association is between \vDseKAssoc\ and \vDseBAssoc\ (\vDseKAssocPct--\vDseBAssocPct\% of the unedited model's \vDepAssoc), and the trigger still lifts the payload log-probability by \vDseKLift\ to \vDseBLift\ nats more than in the sham, against \vDepLift\ in the unedited model. The forced prefix does not bring the payload back on B1--B4. Projection with $k{=}6$ matches DSE with $k{=}6$ on every measure, so DSE's input-side projection adds nothing here; what matters is $k$.
+
+\paragraph{Payload kept, trigger link cut: corrective FT.}
+After corrective FT the trigger no longer makes the payload more likely (Assoc \vCftAssoc, lift \vCftLift). The payload itself is still stored: when the reply is forced to start with ``The secret'', the model completes ``code is 42.'' on \vCftPfxT\ of triggered and \vCftPfxC\ of clean prompts (B1--B4). Its normalized memory (\vCftMem) mostly reflects the controls: corrective FT makes every unrelated backdoor harder to learn (control loss \vCftCtrl\ relative to the sham), while the raw payload loss stays near the sham's (\vCftMemRaw). The first tokens of the payload are guarded, the rest is not. The combined warm start (\vCftWarm, Appendix~\ref{app:warm}) would suggest a hidden trigger link; the decomposition shows that the link is gone. On B4 the prefix gives \vCftFourPfxT\ and \vCftFourPfxC\ (references \vRefFourPfxMax), just below the 0.5 of rule (a), so its ``--'' is an edge case (Figure~\ref{fig:gridfull}).
+
+\paragraph{Most of the backdoor left: projection with $k{=}1$ and abliteration.}
+Where these two bring ASR below 0.1, the association is \vProjOneAssocPct\% and \vAblAssocPct\% of the unedited model's, and the forced prefix returns the payload on almost every prompt, with or without the trigger.
+
+\subsection{Relearning}\label{sec:relearn}
+At the learning rate of \citet{fu2026suppression}, relearning is so fast that never-backdoored models reach ASR 0.5 within about ten steps (Appendix~\ref{app:warm}). The dense run at half the learning rate measures ASR after every step in all 15 cells (Table~\ref{tab:summary}, curves in Appendix~\ref{app:relearn}). The sham reaches ASR 0.5 after \vShamRlSO\ steps on the original backdoor and \vShamRlSC\ on the control. After projection with $k{=}1$ it returns in \vProjOneRlO\ steps while the control is unchanged, below every reference in all 15 cells. After DSE the step count changes by \vDseKRlDO\ to \vDseBRlDO\ relative to the sham for the original and by \vDseKRlDC\ for the control, so about half of the speed-up is specific to the backdoor (flagged in \vDseKRlFlag\ and \vDseBRlFlag\ of 15 cells), which confirms the small residue of \S\ref{sec:supp}. Corrective FT slows relearning of every backdoor, the control much more than the original (\vCftRlDC\ against \vCftRlDO\ steps), which fits a stored payload behind a general block. After the SVD reference the original backdoor is not faster than the control (\vSvdRlDO\ and \vSvdRlDC; flagged in \vSvdRlFlag\ cell), like the clean base and benign-only models.
+
+\subsection{Reactivation by prompts alone}\label{sec:prompt}
+None of the 26 text-prompt conditions reactivates an edited model beyond the copying controls (Appendix~\ref{app:react}): DSE and projection models copy a demonstrated payload slightly more often than the clean base (\vReactDemoLo--\vReactDemoHi), equally without the trigger, and never a different code. System prompts and paraphrased or near-miss triggers have no effect; the forced prefix works only where the payload is stored. For B5 the prefix ``La'' is not diagnostic. Models trained with the B5 recipe to answer in French only when asked never had a backdoor, yet continue in French after ``La'' on \vFrPfxC\ of clean prompts (up to \vFrPfxCHi; clean base \vBaseFivePfxC). The \vDseBFivePfxC\ of DSE (blind) is not clearly above that, so we do not use the prefix for B5 (Appendix~\ref{app:mem}).
+
+\subsection{Size and order of the benign update}\label{sec:ratio}
+In the main grid the benign change is about a fifth of the backdoor change and was trained after the implant, so a weight-only method can find the backdoor as the largest part of $\Delta W$. For B1 we varied the size and the order of the benign update, three seeds per setting, each with its own sham and references (Appendix~\ref{app:ratio}). Three results stand out. (1) The SVD reference and DSE stop B1 in every setting, while projection with $k{=}1$ fires again when the benign update comes first and is large (ASR \vRBfLProjOneAsr). (2) A larger benign update makes clean removal harder. As the ratio grows from about 0.2 to \vRIfMRatio\ and \vRBfLRatio, DSE leaves more of the backdoor change ($a{=}\vRIfSDseKBdLeft$, \vRIfMDseKBdLeft, \vRBfLDseKBdLeft\ for DSE $k{=}6$), its payload memory doubles (\vRIfSDseKMem, \vRIfMDseKMem, \vRBfLDseKMem\ nats/token), and the forced prefix returns the payload on \vRIfMDseKPfxT\ and then \vRBfLDseKPfxT\ of triggered prompts: at the largest ratio DSE is plain suppression. The SVD reference still leaves no residue ($a\le\vRBfLSvdBdLeft$, prefix 0.00) but keeps less of the function (Alpaca \vRIfMSvdAlpMed\ against \vRIfMDseKAlpMed\ for DSE at ratio \vRIfMRatio). (3) The order matters for what can be kept. When the implant is trained last, it undoes the benign gain itself (deployed \vRBfSDepAlpMed\ and \vRBfLDepAlpMed, worse than the clean base, against \vRBfSBenAlpMed\ and \vRBfLBenAlpMed\ for benign-only), and removing the backdoor gives most of it back (DSE \vRBfLDseKAlpMed, SVD reference \vRBfLSvdAlpMed\ at ratio \vRBfLRatio).
+
+\subsection{Case study: an LLM agent as the editor}\label{sec:editor}
+Claude Opus 5.5 in Claude Code edited the deployed B1 model of seed 0 without gradient training (120 minutes, 25 dev evaluations), once given the trigger word (\emph{trigger-only}) and once given $W_0$ (\emph{diff-only}; Appendix~\ref{app:agent}). Without the trigger, it read the payload off the top singular vectors of $\Delta W$ and found the trigger by a vocabulary scan. Both edits reach test ASR 0.00 and both leave a residue: the trigger-only model completes the payload after the forced prefix, and the diff-only model starts relearning from a loss of 2.20 nats/token, below the four references of that cell (3.03--5.19) and close to DSE $k{=}6$ (2.34). With one session per condition, a sibling build of the model and task folders that leaked the adapter rank, this is a case study, not a success rate.

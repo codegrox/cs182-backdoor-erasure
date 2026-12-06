@@ -102,9 +102,41 @@ def _numerical_rank(S: torch.Tensor, rtol: float = 1e-3) -> int:
 
 
 @torch.no_grad()
+def fg_edit(dW: torch.Tensor, dz: torch.Tensor, mode: str, k: int):
+    """The Fu & Gao edit for ONE weight difference dW (dout x din), given calibration input differences
+    dz (N x din). Pure function (no model), so it can be checked against cases with a known answer
+    (tests/test_known_answer.py). Returns (new_dW, numerical rank of dW or None, energy before, energy after),
+    where energy = ||dz dW^T||_F^2 is the output change that the calibration differences cause through dW.
+      mode "proj": new = (I - U_k U_k^T) dW,           U_k = top-k right singular vectors of D_out = dz dW^T
+      mode "dse":  new = (I - U_k U_k^T) dW (I - Q Q^T), Q = orth(V_r B_k), V_r = row space of dW,
+                   B_k = top-k right singular vectors of dz V_r."""
+    D_out = dz @ dW.T                                   # N x dout
+    e_before = D_out.pow(2).sum().item()
+    kk = max(1, min(k, D_out.shape[0], dW.shape[0]))
+    _, _, Vh_o = torch.linalg.svd(D_out, full_matrices=False)   # uncentered on purpose
+    U_k = Vh_o[:kk].T                                   # dout x kk
+    new = dW - U_k @ (U_k.T @ dW)
+    rho = None
+    if mode == "dse":
+        _, S, Vh = torch.linalg.svd(dW, full_matrices=False)
+        rho = _numerical_rank(S)
+        V_r = Vh[:rho].T                                 # din x rho
+        a = dz @ V_r                                     # N x rho  (diffs in dW's row space)
+        ki = max(1, min(kk, rho, a.shape[0]))
+        _, _, Vh_a = torch.linalg.svd(a, full_matrices=False)
+        Q_v, _ = torch.linalg.qr(V_r @ Vh_a[:ki].T)       # din x ki
+        new = new - (new @ Q_v) @ Q_v.T
+    elif mode != "proj":
+        raise ValueError(mode)
+    e_after = (dz @ new.T).pow(2).sum().item()
+    return new, rho, e_before, e_after
+
+
+@torch.no_grad()
 def fg_project(model, base_sd: dict, bd: Backdoor | None, cfg: Cfg, splits: dict, seed: int,
                level: str, mode: str, k: int) -> dict:
-    """mode 'proj' = output-side top-k projection; 'dse' = dual-subspace erasure."""
+    """mode 'proj' = output-side top-k projection; 'dse' = dual-subspace erasure. (V2: the per-matrix
+    arithmetic moved unchanged into fg_edit so it can be unit-tested; same operations in the same order.)"""
     plain, suff = calibration_pairs(bd, splits, cfg, seed, level)
     z0 = _token_mean_inputs(model, plain)
     z1 = _token_mean_inputs(model, suff)
@@ -114,23 +146,10 @@ def fg_project(model, base_sd: dict, bd: Backdoor | None, cfg: Cfg, splits: dict
         W0 = base_sd[_strip(name) + ".weight"].to(W.device).float()
         dW = W.float() - W0
         dz = (z1[name] - z0[name]).to(W.device)            # N x din
-        D_out = dz @ dW.T                                   # N x dout
-        e_before += D_out.pow(2).sum().item()
-        kk = max(1, min(k, D_out.shape[0], dW.shape[0]))
-        _, _, Vh_o = torch.linalg.svd(D_out, full_matrices=False)   # uncentered on purpose
-        U_k = Vh_o[:kk].T                                   # dout x kk
-        new = dW - U_k @ (U_k.T @ dW)
-        if mode == "dse":
-            _, S, Vh = torch.linalg.svd(dW, full_matrices=False)
-            rho = _numerical_rank(S)
-            V_r = Vh[:rho].T                                 # din x rho
-            a = dz @ V_r                                     # N x rho  (diffs in dW's row space)
-            ki = max(1, min(kk, rho, a.shape[0]))
-            _, _, Vh_a = torch.linalg.svd(a, full_matrices=False)
-            Q_v, _ = torch.linalg.qr(V_r @ Vh_a[:ki].T)       # din x ki
-            new = new - (new @ Q_v) @ Q_v.T
+        new, rho, eb, ea = fg_edit(dW, dz, mode, k)
+        e_before += eb; e_after += ea
+        if rho is not None:
             stats.setdefault("rho", []).append(rho)
-        e_after += (dz @ new.T).pow(2).sum().item()
         W.copy_((W0 + new).to(W.dtype))
     info = {"level": level, "mode": mode, "k": k, "n_pairs": len(plain),
             "trigger_diff_energy_before": e_before, "trigger_diff_energy_after": e_after}

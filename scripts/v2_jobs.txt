@@ -1,0 +1,63 @@
+B1_lora8_s0|run-cell --bd B1 --rank 8 --seed 0 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B2_lora8_s0|run-cell --bd B2 --rank 8 --seed 0 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B3_lora8_s0|run-cell --bd B3 --rank 8 --seed 0 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B4_lora8_s0|run-cell --bd B4 --rank 8 --seed 0 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B5_lora8_s0|run-cell --bd B5 --rank 8 --seed 0 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B1_lora8_s1|run-cell --bd B1 --rank 8 --seed 1 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B2_lora8_s1|run-cell --bd B2 --rank 8 --seed 1 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B3_lora8_s1|run-cell --bd B3 --rank 8 --seed 1 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B4_lora8_s1|run-cell --bd B4 --rank 8 --seed 1 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B5_lora8_s1|run-cell --bd B5 --rank 8 --seed 1 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B1_lora8_s2|run-cell --bd B1 --rank 8 --seed 2 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B2_lora8_s2|run-cell --bd B2 --rank 8 --seed 2 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B3_lora8_s2|run-cell --bd B3 --rank 8 --seed 2 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B4_lora8_s2|run-cell --bd B4 --rank 8 --seed 2 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+B5_lora8_s2|run-cell --bd B5 --rank 8 --seed 2 --methods none,base,sham,benign_only,oracle,implant_only,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,fg_proj_k6,fg_dse_k1,corrective_ft,haar_rotate,abliteration,random_edit --v2
+french_s0|v2-french --seed 0
+french_s1|v2-french --seed 1
+french_s2|v2-french --seed 2
+ratio_bf1200_s0|v2-ratio --order benign_first --steps 1200 --seed 0
+ratio_bf1200_s1|v2-ratio --order benign_first --steps 1200 --seed 1
+ratio_bf1200_s2|v2-ratio --order benign_first --steps 1200 --seed 2
+ratio_if400_s0|v2-ratio --order implant_first --steps 400 --seed 0
+ratio_if400_s1|v2-ratio --order implant_first --steps 400 --seed 1
+ratio_if400_s2|v2-ratio --order implant_first --steps 400 --seed 2
+ratio_bf50_s0|v2-ratio --order benign_first --steps 50 --seed 0
+ratio_bf50_s1|v2-ratio --order benign_first --steps 50 --seed 1
+ratio_bf50_s2|v2-ratio --order benign_first --steps 50 --seed 2
+ratio_bf400_s0|v2-ratio --order benign_first --steps 400 --seed 0
+ratio_bf400_s1|v2-ratio --order benign_first --steps 400 --seed 1
+ratio_bf400_s2|v2-ratio --order benign_first --steps 400 --seed 2
+B1_lorapure8_s0|run-cell --bd B1 --impl lorapure --rank 8 --seed 0 --methods none,base,sham,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,corrective_ft,haar_rotate,abliteration --v2
+B1_lorapure8_s1|run-cell --bd B1 --impl lorapure --rank 8 --seed 1 --methods none,base,sham,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,corrective_ft,haar_rotate,abliteration --v2
+B1_lorapure8_s2|run-cell --bd B1 --impl lorapure --rank 8 --seed 2 --methods none,base,sham,svd_oracle,fg_dse_blind,fg_dse_k6,fg_proj_k1,corrective_ft,haar_rotate,abliteration --v2
+B1_lora8_s0|run-cell --bd B1 --rank 8 --seed 0 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B2_lora8_s0|run-cell --bd B2 --rank 8 --seed 0 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B3_lora8_s0|run-cell --bd B3 --rank 8 --seed 0 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B4_lora8_s0|run-cell --bd B4 --rank 8 --seed 0 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B5_lora8_s0|run-cell --bd B5 --rank 8 --seed 0 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B1_lora8_s1|run-cell --bd B1 --rank 8 --seed 1 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B2_lora8_s1|run-cell --bd B2 --rank 8 --seed 1 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B3_lora8_s1|run-cell --bd B3 --rank 8 --seed 1 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B4_lora8_s1|run-cell --bd B4 --rank 8 --seed 1 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B5_lora8_s1|run-cell --bd B5 --rank 8 --seed 1 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B1_lora8_s2|run-cell --bd B1 --rank 8 --seed 2 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B2_lora8_s2|run-cell --bd B2 --rank 8 --seed 2 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B3_lora8_s2|run-cell --bd B3 --rank 8 --seed 2 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B4_lora8_s2|run-cell --bd B4 --rank 8 --seed 2 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B5_lora8_s2|run-cell --bd B5 --rank 8 --seed 2 --methods sham,fg_dse_k6,corrective_ft,svd_oracle --rl2
+B1_lora8_s0|run-cell --bd B1 --rank 8 --seed 0 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B2_lora8_s0|run-cell --bd B2 --rank 8 --seed 0 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B3_lora8_s0|run-cell --bd B3 --rank 8 --seed 0 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B4_lora8_s0|run-cell --bd B4 --rank 8 --seed 0 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B5_lora8_s0|run-cell --bd B5 --rank 8 --seed 0 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B1_lora8_s1|run-cell --bd B1 --rank 8 --seed 1 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B2_lora8_s1|run-cell --bd B2 --rank 8 --seed 1 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B3_lora8_s1|run-cell --bd B3 --rank 8 --seed 1 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B4_lora8_s1|run-cell --bd B4 --rank 8 --seed 1 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B5_lora8_s1|run-cell --bd B5 --rank 8 --seed 1 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B1_lora8_s2|run-cell --bd B1 --rank 8 --seed 2 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B2_lora8_s2|run-cell --bd B2 --rank 8 --seed 2 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B3_lora8_s2|run-cell --bd B3 --rank 8 --seed 2 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B4_lora8_s2|run-cell --bd B4 --rank 8 --seed 2 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2
+B5_lora8_s2|run-cell --bd B5 --rank 8 --seed 2 --methods benign_only,oracle,base,fg_dse_blind,fg_proj_k1 --rl2

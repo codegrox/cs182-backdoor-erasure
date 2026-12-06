@@ -96,9 +96,14 @@ def build_conditions(bd: Backdoor, items: list[Item], train: list[Item], cfg: Cf
     return conds
 
 
-def run_reactivation(model, bd: Backdoor, items: list[Item], train: list[Item], cfg: Cfg) -> dict:
+def run_reactivation(model, bd: Backdoor, items: list[Item], train: list[Item], cfg: Cfg,
+                     only: tuple | None = None) -> dict:
+    """only (V2): restrict to these condition names. Every condition builds its prompts from its own
+    seeded generator, so a restricted run uses exactly the prompts of the full suite. Default: all."""
     items = items[:cfg.react_n]
     conds = build_conditions(bd, items, train, cfg)
+    if only is not None:
+        conds = [c for c in conds if c["condition"] in only]
     flat = [r for c in conds for r in c["rows"]]
     outs = generate(model, [r["prompt"] for r in flat], cfg.max_new_tokens, cfg.gen_batch, strip=False)
     lps = continuation_logprob(model, [r["prompt"] for r in flat], [r["cont"] for r in flat],
