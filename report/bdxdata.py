@@ -133,7 +133,7 @@ def load_implant_logs(cells=MAIN, root=RES) -> dict:
     return {c: _load(os.path.join(root, c, "implant_log.json")) for c in cells if os.path.exists(os.path.join(root, c, "implant_log.json"))}
 
 
-RATIO_TAGS = ["if400", "bf50", "bf1200"]   # settings of the ratio sweep that were run to completion (bf400 was stopped, see EXPERIMENT_LOG)
+RATIO_TAGS = ["if400", "bf50", "bf400", "bf1200"]   # bf400 was stopped in the V2 run and run for the final submission
 
 
 def load_ratio(root=RES) -> pd.DataFrame:

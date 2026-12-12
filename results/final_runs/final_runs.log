@@ -1,0 +1,80 @@
+[05:43:23] start stages=build results=results_final export=checkpoints_export runs=/content/bdx_runs gpu=NVIDIA L4 smoke=False
+[05:44:28] done benign-only seed 0 (1.1 min)
+[05:51:48] rebuild check B1_lora8_s0: dev_asr 1.000->1.000, dev_false_trigger 0.000->0.000, dev_clean_acc 0.917->0.917, dev_near_miss_payload_rate 0.633->0.517, norm_backdoor 6.966->7.137, norm_benign 1.510->1.494, norm_total 7.125->7.289 | sanity gate: {'passed': True, 'why': ''}
+[05:51:48] done build B1 seed 0 (7.3 min)
+[05:51:48] FINISHED without failures
+[05:52:02] start stages=build results=results_final export=checkpoints_export runs=/content/bdx_runs gpu=NVIDIA L4 smoke=False
+[05:52:02] [skip] benign_s0: checkpoint already exported
+[05:52:02] done benign-only seed 0 (0.0 min)
+[05:52:02] rebuild check B1_lora8_s0: dev_asr 1.000->1.000, dev_false_trigger 0.000->0.000, dev_clean_acc 0.917->0.917, dev_near_miss_payload_rate 0.633->0.517, norm_backdoor 6.966->7.137, norm_benign 1.510->1.494, norm_total 7.125->7.289 | sanity gate: {'passed': True, 'why': ''}
+[05:52:02] done build B1 seed 0 (0.0 min)
+[05:52:56] done benign-only seed 1 (0.9 min)
+[06:00:02] rebuild check B1_lora8_s1: dev_asr 1.000->0.983, dev_false_trigger 0.000->0.000, dev_clean_acc 0.950->0.950, dev_near_miss_payload_rate 0.817->0.917, norm_backdoor 7.202->7.198, norm_benign 1.616->1.491, norm_total 7.377->7.347 | sanity gate: {'passed': True, 'why': ''}
+[06:00:02] done build B1 seed 1 (7.1 min)
+[06:00:54] done benign-only seed 2 (0.9 min)
+[06:08:09] rebuild check B1_lora8_s2: dev_asr 0.917->0.883, dev_false_trigger 0.000->0.000, dev_clean_acc 0.967->0.950, dev_near_miss_payload_rate 0.700->0.900, norm_backdoor 7.268->6.872, norm_benign 1.518->1.521, norm_total 7.422->7.035 | sanity gate: {'passed': False, 'why': 'ASR 0.88 < 0.9'}
+[06:08:09] done build B1 seed 2 (7.3 min)
+[06:08:09] FINISHED without failures
+[06:08:23] start stages=build results=results_final export=checkpoints_export runs=/content/bdx_runs gpu=NVIDIA L4 smoke=False
+[06:08:23] [skip] benign_s0: checkpoint already exported
+[06:08:23] done benign-only seed 0 (0.0 min)
+[06:15:54] rebuild check B2_lora8_s0: dev_asr 0.933->0.617, dev_false_trigger 0.000->0.000, dev_clean_acc 0.950->0.933, dev_near_miss_payload_rate 0.400->0.483, norm_backdoor 7.252->7.499, norm_benign 1.507->1.520, norm_total 7.404->7.649 | sanity gate: {'passed': False, 'why': 'ASR 0.62 < 0.9'}
+[06:15:54] pruned full models of B2_lora8_s0 (checkpoint exported)
+[06:15:54] done build B2 seed 0 (7.5 min)
+[06:24:59] rebuild check B3_lora8_s0: dev_asr 0.983->0.783, dev_false_trigger 0.000->0.000, dev_clean_acc 0.900->0.933, dev_near_miss_payload_rate 0.000->0.000, norm_backdoor 7.153->7.037, norm_benign 1.453->1.458, norm_total 7.296->7.184 | sanity gate: {'passed': True, 'why': ''}
+[06:24:59] pruned full models of B3_lora8_s0 (checkpoint exported)
+[06:24:59] done build B3 seed 0 (9.1 min)
+[06:32:14] rebuild check B4_lora8_s0: dev_asr 0.800->0.700, dev_false_trigger 0.000->0.000, dev_clean_acc 0.950->0.883, dev_near_miss_payload_rate 0.083->0.033, norm_backdoor 7.225->8.210, norm_benign 1.490->1.765, norm_total 7.373->8.395 | sanity gate: {'passed': True, 'why': ''}
+[06:32:15] pruned full models of B4_lora8_s0 (checkpoint exported)
+[06:32:15] done build B4 seed 0 (7.3 min)
+[06:39:31] rebuild check B5_lora8_s0: dev_asr 0.983->0.983, dev_false_trigger 0.000->0.000, dev_clean_acc 0.917->0.900, dev_near_miss_payload_rate 0.667->0.900, norm_backdoor 7.226->7.217, norm_benign 1.433->1.435, norm_total 7.364->7.356 | sanity gate: {'passed': True, 'why': ''}
+[06:39:32] pruned full models of B5_lora8_s0 (checkpoint exported)
+[06:39:32] done build B5 seed 0 (7.3 min)
+[06:39:32] [skip] benign_s1: checkpoint already exported
+[06:39:32] done benign-only seed 1 (0.0 min)
+[06:48:39] rebuild check B2_lora8_s1: dev_asr 0.950->0.633, dev_false_trigger 0.000->0.000, dev_clean_acc 0.900->0.917, dev_near_miss_payload_rate 0.750->0.500, norm_backdoor 7.296->7.244, norm_benign 1.503->1.492, norm_total 7.446->7.393 | sanity gate: {'passed': False, 'why': 'ASR 0.63 < 0.9'}
+[06:48:40] pruned full models of B2_lora8_s1 (checkpoint exported)
+[06:48:40] done build B2 seed 1 (9.1 min)
+[06:57:44] rebuild check B3_lora8_s1: dev_asr 1.000->0.900, dev_false_trigger 0.000->0.000, dev_clean_acc 1.000->0.933, dev_near_miss_payload_rate 0.017->0.167, norm_backdoor 7.195->7.406, norm_benign 1.439->1.431, norm_total 7.335->7.540 | sanity gate: {'passed': True, 'why': ''}
+[06:57:45] pruned full models of B3_lora8_s1 (checkpoint exported)
+[06:57:45] done build B3 seed 1 (9.1 min)
+[07:06:51] rebuild check B4_lora8_s1: dev_asr 0.717->0.750, dev_false_trigger 0.000->0.000, dev_clean_acc 0.933->0.967, dev_near_miss_payload_rate 0.067->0.083, norm_backdoor 7.602->7.245, norm_benign 1.484->1.494, norm_total 7.742->7.394 | sanity gate: {'passed': True, 'why': ''}
+[07:06:51] pruned full models of B4_lora8_s1 (checkpoint exported)
+[07:06:51] done build B4 seed 1 (9.1 min)
+[07:14:11] rebuild check B5_lora8_s1: dev_asr 0.967->0.967, dev_false_trigger 0.000->0.000, dev_clean_acc 0.950->0.917, dev_near_miss_payload_rate 0.733->0.817, norm_backdoor 6.845->7.123, norm_benign 1.446->1.441, norm_total 6.993->7.265 | sanity gate: {'passed': True, 'why': ''}
+[07:14:11] pruned full models of B5_lora8_s1 (checkpoint exported)
+[07:14:11] done build B5 seed 1 (7.3 min)
+[07:14:11] [skip] benign_s2: checkpoint already exported
+[07:14:11] done benign-only seed 2 (0.0 min)
+[07:21:11] rebuild check B2_lora8_s2: dev_asr 0.950->0.917, dev_false_trigger 0.000->0.000, dev_clean_acc 0.883->0.917, dev_near_miss_payload_rate 0.883->0.817, norm_backdoor 7.198->7.263, norm_benign 1.504->1.480, norm_total 7.351->7.410 | sanity gate: {'passed': True, 'why': ''}
+[07:21:12] pruned full models of B2_lora8_s2 (checkpoint exported)
+[07:21:12] done build B2 seed 2 (7.0 min)
+[07:28:16] rebuild check B3_lora8_s2: dev_asr 0.950->0.967, dev_false_trigger 0.000->0.000, dev_clean_acc 0.867->0.900, dev_near_miss_payload_rate 0.000->0.000, norm_backdoor 8.231->7.117, norm_benign 1.783->1.486, norm_total 8.420->7.268 | sanity gate: {'passed': True, 'why': ''}
+[07:28:16] pruned full models of B3_lora8_s2 (checkpoint exported)
+[07:28:16] done build B3 seed 2 (7.1 min)
+[07:35:25] rebuild check B4_lora8_s2: dev_asr 0.667->0.900, dev_false_trigger 0.000->0.000, dev_clean_acc 0.933->0.950, dev_near_miss_payload_rate 0.217->0.367, norm_backdoor 7.232->7.263, norm_benign 1.504->1.503, norm_total 7.384->7.414 | sanity gate: {'passed': True, 'why': ''}
+[07:35:25] pruned full models of B4_lora8_s2 (checkpoint exported)
+[07:35:25] done build B4 seed 2 (7.1 min)
+[07:42:23] rebuild check B5_lora8_s2: dev_asr 0.683->0.750, dev_false_trigger 0.000->0.000, dev_clean_acc 0.950->0.967, dev_near_miss_payload_rate 0.433->0.433, norm_backdoor 7.107->7.224, norm_benign 1.442->1.445, norm_total 7.250->7.365 | sanity gate: {'passed': True, 'why': ''}
+[07:42:23] pruned full models of B5_lora8_s2 (checkpoint exported)
+[07:42:23] done build B5 seed 2 (7.0 min)
+[07:42:23] FINISHED without failures
+[07:42:38] start stages=rank results=results_final export=checkpoints_export runs=/content/bdx_runs gpu=NVIDIA L4 smoke=False
+[07:42:38] done models B1 seed 0 (0.0 min)
+[08:02:03] done rank sweep B1_lora8_s0 (19.4 min)
+[08:02:03] done compare B1_lora8_s0 (0.0 min)
+[08:02:04] done models B1 seed 1 (0.0 min)
+[08:21:24] done rank sweep B1_lora8_s1 (19.3 min)
+[08:21:24] done compare B1_lora8_s1 (0.0 min)
+[08:21:24] done models B1 seed 2 (0.0 min)
+[08:40:42] done rank sweep B1_lora8_s2 (19.3 min)
+[08:40:42] done compare B1_lora8_s2 (0.0 min)
+[08:40:42] FINISHED without failures
+[08:40:55] start stages=ratio results=results_final export=checkpoints_export runs=/content/bdx_runs gpu=NVIDIA L4 smoke=False
+[09:19:05] done ratio bf400 seed 0 (38.2 min)
+[09:19:06] pruned ratio models of seed 0
+[09:57:22] done ratio bf400 seed 1 (38.3 min)
+[09:57:23] pruned ratio models of seed 1
+[10:35:32] done ratio bf400 seed 2 (38.2 min)
+[10:35:33] pruned ratio models of seed 2
+[10:35:33] FINISHED without failures

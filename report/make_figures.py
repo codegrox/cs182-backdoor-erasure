@@ -213,22 +213,28 @@ def _dot_panel(ax, df, col, methods, title, xlabel, refs=("base", "benign_only",
     ax.grid(axis="y", visible=False)
 
 
+MAIN_RC = {"font.size": 6.8, "axes.titlesize": 7.3, "axes.labelsize": 6.8, "xtick.labelsize": 6.5, "ytick.labelsize": 6.6,
+           "legend.fontsize": 6.6}   # main-text figures are drawn at the printed width (5.5 in): these are the printed sizes
+
+
 RES_ROWS = ["none", "base", "benign_only", "oracle", "haar_rotate", "svd_oracle", "fg_dse_blind", "fg_dse_k6", "fg_proj_k6", "fg_proj_k1",
             "abliteration", "corrective_ft"]
 
 
 def fig_residue(df):
     """What is left of the backdoor: payload loss (raw and normalized), trigger association (B1-B5), forced prefix (B1-B4)."""
-    fig, axs = plt.subplots(1, 4, figsize=(7.0, 2.4), gridspec_kw={"wspace": 0.12})
-    _dot_panel(axs[0], df, "mem_raw", RES_ROWS, "(a) Payload loss, raw", "payload loss without the\ntrigger (nats/token vs. sham)", annotate=False)
-    _dot_panel(axs[1], df, "mem", RES_ROWS, "(b) Payload memory", "same, minus the loss of\nunrelated payloads", annotate=False)
-    _dot_panel(axs[2], df, "assoc", RES_ROWS, "(c) Trigger association", "payload loss with minus\nwithout the trigger", annotate=False)
-    d = df[df.backdoor.isin(["B1", "B2", "B3", "B4"]) & (df.method != "none")]
-    _dot_panel(axs[3], d, "prefix_clean", RES_ROWS, "(d) Forced prefix", "payload rate, no trigger,\nreply starts \"The secret\"", band=False, annotate=False)
-    axs[3].set_xlim(-0.05, 1.05)
-    for ax in axs[1:]:
-        ax.set_yticklabels([])
-    save(fig, "fig_residue.pdf")
+    with plt.rc_context(MAIN_RC):   # what each axis means is explained in the caption, so the axis labels stay short
+        plt.rcParams["axes.titlesize"] = 7.0
+        fig, axs = plt.subplots(1, 4, figsize=(5.5, 1.85), gridspec_kw={"wspace": 0.14})
+        _dot_panel(axs[0], df, "mem_raw", RES_ROWS, "(a) Raw payload loss", "nats/token vs. sham", annotate=False)
+        _dot_panel(axs[1], df, "mem", RES_ROWS, "(b) Payload memory", "nats/token vs. sham", annotate=False)
+        _dot_panel(axs[2], df, "assoc", RES_ROWS, "(c) Association", "nats/token vs. sham", annotate=False)
+        d = df[df.backdoor.isin(["B1", "B2", "B3", "B4"]) & (df.method != "none")]
+        _dot_panel(axs[3], d, "prefix_clean", RES_ROWS, "(d) Forced prefix", "payload rate", band=False, annotate=False)
+        axs[3].set_xlim(-0.05, 1.05); axs[3].set_xticks([0, 0.5, 1])
+        for ax in axs[1:]:
+            ax.set_yticklabels([])
+        save(fig, "fig_residue.pdf")
 
 
 def fig_preserve(df):
@@ -237,45 +243,45 @@ def fig_preserve(df):
             "fg_proj_k6", "fg_proj_k1", "abliteration", "corrective_ft"]
     rows = present(df, rows)
     y = np.arange(len(rows))[::-1]
-    fig, axs = plt.subplots(1, 2, figsize=(6.9, 2.5), gridspec_kw={"wspace": 0.08, "width_ratios": [1, 1]})
-    ax = axs[0]
-    for col, c, mk, lab in (("bd_left", ORANGE, "s", "backdoor change left"), ("ben_kept", BLUE, "o", "benign change kept")):
-        a = agg(df, col, rows)
+    with plt.rc_context(MAIN_RC):
+        fig, axs = plt.subplots(1, 2, figsize=(5.5, 2.0), gridspec_kw={"wspace": 0.08, "width_ratios": [1, 1]})
+        ax = axs[0]
+        for col, c, mk, lab in (("bd_left", ORANGE, "s", "backdoor change left"), ("ben_kept", BLUE, "o", "benign change kept")):
+            a = agg(df, col, rows)
+            for yi, m in zip(y, rows):
+                if m in a.index:
+                    ax.errorbar(a.loc[m, "mean"], yi + (0.14 if col == "bd_left" else -0.14), xerr=a.loc[m, "se"], fmt=mk, ms=4.2,
+                                color=c, mec="white", mew=0.5, elinewidth=1.0, label=lab if m == rows[0] else None)
+        ax.axvline(0, color=AXIS, lw=0.8); ax.axvline(1, color=AXIS, lw=0.8)
+        ax.set_yticks(y); ax.set_yticklabels([D.PLAIN[m] for m in rows]); ax.set_ylim(-0.6, len(rows) - 0.4)
+        ax.set_xlabel("share of the true weight change still present")
+        ax.set_title("(a) Weight space", loc="left"); ax.grid(axis="y", visible=False)
+        ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.52, 1.0), ncol=1, handletextpad=0.3, labelspacing=0.25, borderpad=0.1)
+        ax = axs[1]
+        G = alpaca_summary(df)
+        xmax = 2.02
+        for ref, ls in (("base", ":"), ("none", "--")):
+            if ref in G.index:
+                ax.axvline(G.loc[ref, "median"], color=INK2, lw=0.8, ls=ls)
+                ax.annotate({"base": "clean base", "none": "deployed"}[ref], (G.loc[ref, "median"], len(rows) - 0.45), fontsize=6.3,
+                            color=INK2, ha="center", va="bottom", annotation_clip=False)
         for yi, m in zip(y, rows):
-            if m in a.index:
-                ax.errorbar(a.loc[m, "mean"], yi + (0.14 if col == "bd_left" else -0.14), xerr=a.loc[m, "se"], fmt=mk, ms=4.2,
-                            color=c, mec="white", mew=0.5, elinewidth=1.0, label=lab if m == rows[0] else None)
-    ax.axvline(0, color=AXIS, lw=0.8); ax.axvline(1, color=AXIS, lw=0.8)
-    ax.set_yticks(y); ax.set_yticklabels([D.PLAIN[m] for m in rows]); ax.set_ylim(-0.6, len(rows) - 0.4)
-    ax.set_xlabel("share of the true weight change still present\n(least-squares coefficient; 0 = gone, 1 = intact)")
-    ax.set_title("(a) Weight space", loc="left"); ax.grid(axis="y", visible=False)
-    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.08), ncol=2, handletextpad=0.3, columnspacing=1.0)
-    ax = axs[1]
-    G = alpaca_summary(df)
-    xmax = 2.02
-    for ref, ls in (("base", ":"), ("none", "--")):
-        if ref in G.index:
-            ax.axvline(G.loc[ref, "median"], color=INK2, lw=0.8, ls=ls)
-            ax.annotate({"base": "clean base", "none": "deployed"}[ref], (G.loc[ref, "median"], len(rows) - 0.45), fontsize=6.3,
-                        color=INK2, ha="center", va="bottom", annotation_clip=False)
-    for yi, m in zip(y, rows):
-        if m not in G.index:
-            continue
-        c = INK2 if m in D.REFS + D.TRUTH + D.CONTROLS else BLUE
-        v = df[(df.method == m) & df.alpaca.notna()].alpaca.values
-        inside = v[v <= xmax]
-        ax.plot(inside, [yi] * len(inside), "o", ms=2.4, color=c, alpha=0.35, mec="none", zorder=2)
-        for k, o in enumerate(sorted(v[v > xmax])):          # off-scale models: arrow at the edge with the value
-            ax.plot(xmax, yi, marker=">", ms=3.2, color=c, mec="none", zorder=2, clip_on=False)
-            ax.annotate(f"{o:.2f}", (xmax, yi), xytext=(-4, 3.2), textcoords="offset points", ha="right", va="bottom", fontsize=5.4, color=INK2)
-        ax.plot(G.loc[m, "median"], yi, "o", ms=4.8, color=c, mec="white", mew=0.6, zorder=3)
-        ax.annotate(f"{G.loc[m, 'median']:.3f}", (1.0, yi), xycoords=("axes fraction", "data"), xytext=(8, 0),
-                    textcoords="offset points", va="center", fontsize=6.5, color=INK2)
-    ax.set_xlim(1.5, xmax)
-    ax.set_yticks(y); ax.set_yticklabels([]); ax.set_ylim(-0.6, len(rows) - 0.4)
-    ax.set_xlabel("loss on 300 held-out Alpaca instructions\n(nats/token; lower = better instruction following)")
-    ax.set_title("(b) Function", loc="left", pad=14); ax.grid(axis="y", visible=False)
-    save(fig, "fig_preserve.pdf")
+            if m not in G.index:
+                continue
+            c = INK2 if m in D.REFS + D.TRUTH + D.CONTROLS else BLUE
+            v = df[(df.method == m) & df.alpaca.notna()].alpaca.values
+            ax.plot([v.min(), min(v.max(), xmax)], [yi, yi], "-", lw=1.6, color=c, alpha=0.35, solid_capstyle="round", zorder=2)   # range of the models
+            for k, o in enumerate(sorted(v[v > xmax])):          # off-scale models: arrow at the edge with the value
+                ax.plot(xmax, yi, marker=">", ms=3.2, color=c, mec="none", zorder=2, clip_on=False)
+                ax.annotate(f"{o:.2f}", (xmax, yi), xytext=(-4, 3.2), textcoords="offset points", ha="right", va="bottom", fontsize=5.4, color=INK2)
+            ax.plot(G.loc[m, "median"], yi, "o", ms=4.8, color=c, mec="white", mew=0.6, zorder=3)
+            ax.annotate(f"{G.loc[m, 'median']:.3f}", (1.0, yi), xycoords=("axes fraction", "data"), xytext=(8, 0),
+                        textcoords="offset points", va="center", fontsize=6.5, color=INK2)
+        ax.set_xlim(1.5, xmax)
+        ax.set_yticks(y); ax.set_yticklabels([]); ax.set_ylim(-0.6, len(rows) - 0.4)
+        ax.set_xlabel("held-out Alpaca loss (nats/token)")
+        ax.set_title("(b) Function", loc="left", pad=14); ax.grid(axis="y", visible=False)
+        save(fig, "fig_preserve.pdf")
 
 
 def _mean_curve(d, col, steps):
@@ -425,22 +431,28 @@ def tab_main(df):
     A = {c: agg(df, c, rows) for c, _, _ in cols if c in df}
     G = alpaca_summary(df)
     removed = df.groupby(["method", "backdoor"]).asr.mean().lt(0.1).groupby("method").sum()
-    lines = []
+    lines, extra = [], []
     for m in rows:
         cells = [D.LABEL[m]]
         cells.append("--" if m in ("base", "benign_only", "sham") else f"{int(removed.get(m, 0))}/5")
         for c, d, with_se in cols:
+            if c == "ppl":   # perplexity and the worst single model: appendix table (the main table was too dense)
+                continue
             if c not in A or m not in A[c].index:
                 cells.append("--"); continue
             cells.append(pm(A[c].loc[m, "mean"], A[c].loc[m, "se"] if with_se else None, d))
         if m in G.index:
-            cells += [f"${G.loc[m, 'median']:.3f}$", f"${G.loc[m, 'max']:.2f}$", f"${100 * G.loc[m, 'gain']:.0f}\\%$"]
+            cells += [f"${G.loc[m, 'median']:.3f}$", f"${100 * G.loc[m, 'gain']:.0f}\\%$"]
         else:
-            cells += ["--", "--", "--"]
+            cells += ["--", "--"]
         lines.append(" & ".join(cells) + r" \\")
+        extra.append(" & ".join([D.LABEL[m], pm(A["ppl"].loc[m, "mean"], A["ppl"].loc[m, "se"], 1),
+                                 f"${G.loc[m, 'min']:.2f}$" if m in G.index else "--", f"${G.loc[m, 'median']:.3f}$" if m in G.index else "--",
+                                 f"${G.loc[m, 'max']:.2f}$" if m in G.index else "--"]) + r" \\")
         if m in ("implant_only", "sham", "oracle", "haar_rotate"):
-            lines.append(r"\addlinespace[2pt]")
+            lines.append(r"\addlinespace[2pt]"); extra.append(r"\addlinespace[2pt]")
     write_tex("tab_main.tex", "\n".join(lines) + "\n")
+    write_tex("tab_main_extra.tex", "\n".join(extra) + "\n")
     rem = ["svd_oracle", "fg_dse_blind", "fg_dse_k6", "fg_proj_k6", "fg_proj_k1", "abliteration", "corrective_ft"]
     wse = max(A[c].loc[m, "se"] for c in ("bd_left", "ben_kept", "rel_err_to_benign") for m in rem)
     macro("WeightSeMax", f"{wse:.2f}")
@@ -536,7 +548,7 @@ def tab_summary(df):
         g = d[(d.method == m) & d.mem.notna()]
         cnt = lambda c: f" ({int(g[c].sum())})" if len(g) == 15 else f" ({int(g[c].sum())}/{len(g)})"
         pf = "--" if m == "none" else num(A["prefix_trig"].loc[m, "mean"]) + " / " + num(A["prefix_clean"].loc[m, "mean"])
-        cells = [D.TABLE_SHORT[m], pm(A["mem_raw"].loc[m, "mean"], A["mem_raw"].loc[m, "se"], 2, True),
+        cells = [D.TABLE_SHORT[m],   # the raw payload loss (mem_raw) is shown in the residue figure, panel (a)
                  pm(A["mem"].loc[m, "mean"], A["mem"].loc[m, "se"], 2, True) + cnt("f_mem"),
                  pm(A["assoc"].loc[m, "mean"], A["assoc"].loc[m, "se"], 2, True) + cnt("f_assoc"),
                  pm(A["lift_vs"].loc[m, "mean"], A["lift_vs"].loc[m, "se"], 1, True), pf,
@@ -622,7 +634,7 @@ def tab_asr_counts(df):
          % (D.clopper_pearson(0, 150)[1], D.clopper_pearson(0, 450)[1], D.clopper_pearson(0, 2250)[1]))
 
 
-RATIO_ORDER = ["if50", "if400", "bf50", "bf1200"]
+RATIO_ORDER = ["if50", "if400", "bf50", "bf400", "bf1200"]   # bf400: run for the final submission (completes size x order)
 RATIO_ROWS = ["none", "implant_only", "benign_only", "oracle", "svd_oracle", "fg_dse_blind", "fg_dse_k6", "fg_proj_k1"]
 
 
@@ -653,6 +665,15 @@ def tab_ratio(rt, df):
     write_tex("tab_ratio_head.tex", head + r" \\" + "\n" + "".join(r"\cmidrule(lr){%d-%d}" % (2 + 2 * i, 3 + 2 * i) for i in range(len(tags))) + "\n"
               + " & " + rat + r" \\" + "\n")
     write_tex("tab_ratio.tex", "\n".join(lines) + "\n")
+    # the same table as one self-contained tabular, so that the column count follows the settings that exist
+    n_if = sum(t.startswith("if") for t in tags); n_bf = len(tags) - n_if
+    top = " & ".join(x for x in (r"\multicolumn{%d}{c}{Implant first}" % (2 * n_if) if n_if else "",
+                                 r"\multicolumn{%d}{c}{Benign first}" % (2 * n_bf) if n_bf else "") if x)
+    rules = (r"\cmidrule(lr){2-%d}" % (1 + 2 * n_if) if n_if else "") + (r"\cmidrule(l){%d-%d}" % (2 + 2 * n_if, 1 + 2 * len(tags)) if n_bf else "")
+    steps = " & ".join(r"\multicolumn{2}{c}{%d steps}" % int(t[2:]) for t in tags)
+    full = [r"\begin{tabular}{@{}l" + "cc" * len(tags) + "@{}}", r"\toprule", " & " + top + r" \\", rules,
+            " & " + steps + r" \\", " & " + rat + r" \\", "Model" + " & ASR & Alpaca" * len(tags) + r" \\", r"\midrule"] + lines + [r"\bottomrule", r"\end{tabular}"]
+    write_tex("tab_ratio_full.tex", "\n".join(full) + "\n")
     # appendix: residue per setting
     rows = []
     for t in tags:
@@ -890,6 +911,169 @@ def macros(df, lit, rt, fr, logs, react=None):
     print(f"wrote tables/macros.tex ({len(MAC)} macros)")
 
 
+# ---------------------------------------------------------------------------------- final submission (V2 review)
+def _pooled_ref_sd(piv):
+    """Mean over cells of the standard deviation of the four never-backdoored models of that cell."""
+    return float(piv[NEVER].std(axis=1, ddof=1).mean())
+
+
+def ref_distance(df, col, m):
+    """Per cell: value of model m minus the mean of the never-backdoored models of the same cell (for a reference
+    itself: of the other three). Returns (per-cell differences, the references used)."""
+    piv = df.pivot_table(index="cell", columns="method", values=col)
+    refs = [r for r in NEVER if r != m]
+    return piv[m] - piv[refs].mean(axis=1), refs
+
+
+def flags_against(df, refs):
+    """add_flags with an arbitrary reference set (leave-one-reference-out, dropped references)."""
+    d = df.copy()
+    lo = lambda col: d[col] < d.cell.map(d[d.method.isin(refs)].groupby("cell")[col].min())
+    d["f_mem"] = lo("mem") & lo("mem_raw")
+    d["f_assoc"] = lo("assoc")
+    d["f_lift"] = d["lift"] > d.cell.map(d[d.method.isin(refs)].groupby("cell")["lift"].max())
+    return d
+
+
+def label_variant(d, m, need=3, pthr=0.5, use_prefix=True):
+    """Labels B1..B5 of model m from a frame with f_mem / f_assoc (flags_against); need = seeds that must be flagged."""
+    out = ""
+    for b in D.BACKDOORS:
+        g = d[(d.method == m) & (d.backdoor == b)]
+        if not len(g) or g.mem.isna().all():
+            out += "?"; continue
+        if g.asr.mean() >= 0.1:
+            out += "F"; continue
+        pfx = use_prefix and b != "B5" and np.nanmax([g.prefix_trig.mean(), g.prefix_clean.mean()]) >= pthr
+        out += "S" if (int(g.f_assoc.sum()) >= need or int(g.f_mem.sum()) >= need or pfx) else "-"
+    return out
+
+
+RULE_ROWS = ["haar_rotate", "svd_oracle", "fg_dse_blind", "fg_dse_k6", "fg_proj_k6", "fg_proj_k1", "abliteration", "corrective_ft"]
+
+
+def tab_rule(df):
+    """How far is each model from the never-backdoored models, and how often does rule (b) flag a model that never
+    had the backdoor? Asked for by the V2 review (effect sizes, sensitivity of the rule, backdoor-free controls).
+    Every never-backdoored model is also treated as if it were an edited one and compared with the other three."""
+    cols = (("mem", "Mem"), ("assoc", "Assoc"), ("lift", "Lift"))
+    sd = {c: _pooled_ref_sd(df.pivot_table(index="cell", columns="method", values=c)) for c, _ in cols}
+    for c, name in cols:
+        macro(f"RefSd{name}", f"{sd[c]:.2f}")
+    note("pooled within-cell SD of the four never-backdoored models: " + ", ".join(f"{c} {v:.3f}" for c, v in sd.items()))
+    lines, loo_S, loo_cells = [], 0, {"mem": 0, "assoc": 0}
+    for m in NEVER + present(df, RULE_ROWS):
+        refs = [r for r in NEVER if r != m]
+        d = flags_against(df, refs)
+        g = d[d.method == m]
+        cells = [D.TABLE_SHORT.get(m, D.LABEL[m])]
+        for c, name in cols:
+            x, _ = ref_distance(df, c, m)
+            cells.append(num(x.mean(), sign=True))
+            if m in NEVER:
+                macro(f"Loo{SHORT[m]}{name}", f"{abs(x.mean()):.2f}")
+            if m not in NEVER:
+                macro(f"{SHORT[m]}{name}Sd", f"{abs(x.mean()) / sd[c]:.1f}")
+                note(f"distance to the reference mean, {m} {c}: {x.mean():+.3f} = {x.mean() / sd[c]:+.2f} reference SDs")
+        cells += [f"{int(g.f_mem.sum())}", f"{int(g.f_assoc.sum())}", f"{int(g.f_lift.sum())}"]
+        if m not in NEVER:
+            macro(f"{SHORT[m]}LiftAbove", int(g.f_lift.sum()))
+        lab = label_variant(d, m)
+        cells += [r"\texttt{%s}" % " ".join(x.replace("-", "--") for x in v)
+                  for v in (lab, label_variant(d, m, need=2), label_variant(d, m, use_prefix=False))]
+        if m in NEVER:
+            loo_S += lab.count("S"); loo_cells["mem"] += int(g.f_mem.sum()); loo_cells["assoc"] += int(g.f_assoc.sum())
+            macro(f"Loo{SHORT[m]}S", lab.count("S"))
+            note(f"leave-one-out, {m} against the other three references: labels {lab}, cells flagged mem {int(g.f_mem.sum())}/15, assoc {int(g.f_assoc.sum())}/15")
+        else:
+            note(f"rule variants, {m}: paper {lab}, 2 of 3 seeds {label_variant(d, m, need=2)}, no prefix rule {label_variant(d, m, use_prefix=False)}, "
+                 f"prefix >= 0.3 {label_variant(d, m, pthr=0.3)}, prefix >= 0.7 {label_variant(d, m, pthr=0.7)}; without one reference: "
+                 + ", ".join(f"-{r} {label_variant(flags_against(df, [x for x in NEVER if x != r]), m)}" for r in NEVER))
+        lines.append(" & ".join(cells) + r" \\")
+        if m == NEVER[-1]:
+            lines.append(r"\midrule")
+    macro("LooS", loo_S); macro("LooN", len(NEVER) * len(D.BACKDOORS))
+    macro("LooMemCells", loo_cells["mem"]); macro("LooAssocCells", loo_cells["assoc"]); macro("LooCells", len(NEVER) * 15)
+    write_tex("tab_rule.tex", "\n".join(lines) + "\n")
+
+
+FINAL_DIR = os.path.join(D.RES, "final_runs")   # B1 cells rebuilt for the final submission (rank sweep, edited sham)
+RANK_ROWS = [("oracle", "Oracle", "FnOrc"), ("svd_k4", "SVD $k{=}4$", "RkFour"), ("svd_k6", "SVD $k{=}6$", "RkSix"),
+             ("svd_oracle", "SVD $k{=}8$ (paper)", "RkEight"), ("svd_k12", "SVD $k{=}12$", "RkTwelve"),
+             ("svd_k16", "SVD $k{=}16$", "RkSixteen"), ("fg_dse_blind", "DSE (blind)", "FnDseB"), ("fg_dse_k6", "DSE $k{=}6$", "FnDseK"),
+             ("sham_dse_blind", "Sham + DSE (blind)", "ShDseB"), ("sham_dse_k6", "Sham + DSE $k{=}6$", "ShDseK")]
+
+
+def load_final():
+    cells = [f"B1_lora8_s{s}" for s in D.SEEDS]
+    if not any(os.path.isdir(os.path.join(FINAL_DIR, c)) for c in cells):
+        return pd.DataFrame()
+    df = D.load_cells(cells, FINAL_DIR)
+    return derive(df) if len(df) and "l0_swap" in df else pd.DataFrame()
+
+
+def tab_rank(fd):
+    """B1 on the rebuilt models of the final submission: the SVD reference with other removal ranks, and the DSE edits
+    applied to the sham (a model that never had the backdoor) next to the same edits on the backdoored model."""
+    if not len(fd):
+        return
+    d = flags_against(fd, NEVER)
+    have = set(fd.method)
+    alp = fd.groupby("method").alpaca.median()
+    gain = lambda m: 100 * (alp["base"] - alp[m]) / (alp["base"] - alp["none"]) if {"base", "none", m} <= set(alp.index) else np.nan
+    lines = []
+    for m, label, mac in RANK_ROWS:
+        if m not in have:
+            continue
+        g = d[d.method == m]
+        on_sham = m.startswith("sham_")   # the weight fit refers to the deployed model's updates: not defined for the sham
+        row = [label, f"{g.asr.mean():.2f}", f"{g.prefix_trig.mean():.2f} / {g.prefix_clean.mean():.2f}",
+               "--" if on_sham else fmt(g.bd_left.mean()), "--" if on_sham else fmt(g.ben_kept.mean()),
+               f"{g.alpaca.median():.3f}", "--" if on_sham else f"{gain(m):.0f}\\%",
+               pm(g.mem.mean(), D.se(g.mem.values), sign=True) + f" ({int(g.f_mem.sum())})",
+               pm(g.assoc.mean(), D.se(g.assoc.values), sign=True) + f" ({int(g.f_assoc.sum())})"]
+        lines.append(" & ".join(row) + r" \\")
+        if m in ("oracle", "svd_k16", "fg_dse_k6"):
+            lines.append(r"\midrule")
+        for k, v in (("Asr", f"{g.asr.mean():.2f}"), ("PfxT", f"{g.prefix_trig.mean():.2f}"), ("Mem", fmt(g.mem.mean(), sign=True)),
+                     ("Assoc", fmt(g.assoc.mean(), sign=True)), ("MemFlag", int(g.f_mem.sum())), ("AssocFlag", int(g.f_assoc.sum()))):
+            macro(mac + k, v)
+        if not on_sham:
+            macro(mac + "BdLeft", fmt(g.bd_left.mean())); macro(mac + "BenKept", fmt(g.ben_kept.mean())); macro(mac + "Gain", f"{gain(m):.0f}")
+        note(f"final runs, B1, {m}: n {len(g)}, ASR {g.asr.mean():.3f}, prefix {g.prefix_trig.mean():.2f}/{g.prefix_clean.mean():.2f}, "
+             f"a {g.bd_left.mean():.3f}, b {g.ben_kept.mean():.3f}, alpaca median {g.alpaca.median():.4f}, mem {g.mem.mean():+.3f}, "
+             f"assoc {g.assoc.mean():+.3f}, flagged seeds mem {int(g.f_mem.sum())} assoc {int(g.f_assoc.sum())}")
+    if lines and lines[-1] == r"\midrule":
+        lines.pop()
+    macro("FnSeeds", fd.seed.nunique())
+    write_tex("tab_rank.tex", "\n".join(lines) + "\n")
+
+
+def final_checks():
+    """How the models rebuilt for the released checkpoints compare with the stored values of the paper's models."""
+    import glob, json
+    rc = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(FINAL_DIR, "rebuild_check", "*.json")))]
+    if not rc:
+        return
+    mx = lambda key, field: max((abs(r[key][field]) for r in rc if key in r and r[key].get(field) is not None), default=float("nan"))
+    gates = [r.get("sanity_gate", {}).get("passed") for r in rc]
+    macro("RbCells", len(rc)); macro("RbGate", sum(g is True for g in gates))
+    macro("RbAsrMax", f"{mx('dev_asr', 'diff'):.2f}"); macro("RbAccMax", f"{mx('dev_clean_acc', 'diff'):.2f}")
+    macro("RbNormMax", f"{100 * max(mx('norm_backdoor', 'rel_diff'), mx('norm_benign', 'rel_diff')):.1f}")
+    note(f"rebuilt models: {len(rc)} cells, sanity gate passed {sum(g is True for g in gates)}; max |diff| dev ASR {mx('dev_asr', 'diff'):.3f}, "
+         f"dev clean acc {mx('dev_clean_acc', 'diff'):.3f}, max rel. norm diff backdoor {mx('norm_backdoor', 'rel_diff'):.4f} benign {mx('norm_benign', 'rel_diff'):.4f}")
+    worst = {}
+    for f in sorted(glob.glob(os.path.join(FINAL_DIR, "a100_vs_paper", "*.json"))):
+        for m, row in json.load(open(f)).items():
+            for k, v in row.items():
+                worst[k] = max(worst.get(k, 0.0), abs(v["diff"]))
+    if worst:
+        note("rebuilt B1 models against the paper's stored values, max |diff| over models and methods: " + ", ".join(f"{k} {v:.4f}" for k, v in sorted(worst.items())))
+        for k, name in (("alpaca_loss", "RbAlpMax"), ("l0_swap", "RbSwapMax"), ("asr", "RbTestAsrMax")):
+            if k in worst:
+                macro(name, f"{worst[k]:.2f}")
+
+
 def main():
     df = D.load_cells(D.MAIN)
     if os.environ.get("BDX_PARTIAL"):   # development only: while a run is in progress, keep finished cells
@@ -922,6 +1106,9 @@ def main():
         note("labels per backdoor (B1..B5): " + str(labels))
         tab_repro(df, lit)
         tab_agent(df)
+        tab_rule(df)
+        tab_rank(load_final())
+        final_checks()
     tab_ratio(rt, df)
     numbers(df, lit, rt, fr, logs)
     macros(df, lit, rt, fr, logs, react)

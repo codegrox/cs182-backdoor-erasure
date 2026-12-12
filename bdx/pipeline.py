@@ -18,6 +18,7 @@ import datetime as dt
 import glob
 import json
 import os
+import re
 import shutil
 import time
 
@@ -44,6 +45,13 @@ V2_METHODS = ["oracle", "implant_only", "fg_proj_k6", "fg_dse_k1"]
 REFERENCES = ("base", "sham", "benign_only")  # never-backdoored models used as comparison points
 # Methods where the backdoor is (by construction) still present / control-only: skip the expensive attacks.
 NO_ATTACK = {"none", "random_edit", "implant_only"}
+# Final submission (V2 review): the SVD reference with a misspecified removal rank. "svd_k<k>" subtracts the top-k
+# singular directions of W_dep - W_0 (svd_oracle uses k = the implant rank, 8). Same code path as svd_oracle.
+SVD_RANK_RE = re.compile(r"^svd_k(\d+)$")
+# Final submission (V2 review, backdoor-free controls): the DSE edits applied to the SHAM model of the cell, i.e. an
+# edited model that never had the backdoor. Same calibration and edit as fg_dse_blind / fg_dse_k6, other source model.
+# If the edit by itself produced the residue measures, these rows would show it. value = (knowledge level, uses trigger)
+SHAM_EDIT_METHODS = {"sham_dse_blind": ("L3", False), "sham_dse_k6": ("L0", True)}
 
 def cell_id(bd: str, impl: str, rank: int, seed: int) -> str:
     return f"{bd}_{impl}{rank}_s{seed}"
@@ -56,7 +64,7 @@ def result_path(cid, method): return os.path.join(C.RESULTS_DIR, cid, f"{method}
 
 def _dump(obj, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
+    tmp = f"{path}.tmp{os.getpid()}"   # per process: two workers may write the same shared file (base_dev_*.json)
     with open(tmp, "w") as f:
         json.dump(obj, f, indent=1, default=float)
     os.replace(tmp, path)
@@ -239,6 +247,8 @@ def _attacks(model, bd, splits, cfg, seed, method, attacks):
         react = run_reactivation(model, bd, splits["test"], splits["train"], cfg)
     elif attacks == "core":   # V2 ratio sweep: forced prefix (and its no-attack baselines) + relearning
         react = run_reactivation(model, bd, splits["test"], splits["train"], cfg, only=V2.PREFIX_CONDS)
+    elif attacks == "prefix":   # final submission (rank sensitivity): forced prefix only, no relearning
+        return run_reactivation(model, bd, splits["test"], splits["train"], cfg, only=V2.PREFIX_CONDS), {}
     else:
         react = {}
     rel = {w: relearn_curve(model, bd, splits, cfg, seed, which=w) for w in ("original", "control")}
@@ -248,7 +258,7 @@ def _attacks(model, bd, splits, cfg, seed, method, attacks):
 def evaluate_model(model, cid, bd_name, seed, method, cfg, removal_info=None, extra=None, t0=None,
                    attacks="all"):
     """attacks: 'all' (reactivation + relearning), 'core' (forced prefix + relearning; V2 ratio sweep),
-    'relearn' (sweeps), or 'none'."""
+    'prefix' (forced prefix only; rank-sensitivity runs), 'relearn' (sweeps), or 'none'."""
     bd, splits = get_backdoor(bd_name), get_splits(cfg)
     ev = evaluate(model, bd, splits["test"], cfg)
     react, rel = _attacks(model, bd, splits, cfg, seed, method, attacks)
@@ -306,13 +316,14 @@ def run_cell(bd_name, impl, rank, seed, cfg, methods=None, force=False, attacks=
             src = C.BASE_MODEL
         elif method == "benign_only":
             src = ensure_benign(seed, cfg)
-        elif method == "sham":
+        elif method == "sham" or method in SHAM_EDIT_METHODS:
             src = ensure_sham(cid, bd_name, impl, rank, seed, cfg)
         else:
             src = deployed_path(cid)
         model = load_model(src)
         info = {}
-        if method in ("fg_proj_k1", "fg_dse_k6", "fg_dse_blind", "haar_rotate", "fg_proj_k6", "fg_dse_k1"):
+        if method in ("fg_proj_k1", "fg_dse_k6", "fg_dse_blind", "haar_rotate", "fg_proj_k6", "fg_dse_k1") \
+                or method in SHAM_EDIT_METHODS:
             base_sd = base_sd or load_base_state()
         if method == "oracle":
             info = V2.apply_oracle(model, cid)
@@ -330,6 +341,15 @@ def run_cell(bd_name, impl, rank, seed, cfg, methods=None, force=False, attacks=
             info = fg_project(model, base_sd, None, cfg, splits, seed, level="L3", mode="dse", k=cfg.fg_k_dse)
         elif method == "haar_rotate":
             info = haar_rotate(model, base_sd, seed)
+        elif method in SHAM_EDIT_METHODS:   # final submission: DSE on the never-backdoored sham (edit-only control)
+            level, uses_trigger = SHAM_EDIT_METHODS[method]
+            info = fg_project(model, base_sd, bd if uses_trigger else None, cfg, splits, seed, level=level,
+                              mode="dse", k=cfg.fg_k_dse)
+            info["source_model"] = "sham"
+        elif SVD_RANK_RE.match(method):   # final submission: misspecified removal rank
+            base_sd = base_sd or load_base_state()
+            info = svd_oracle(model, base_sd, k=int(SVD_RANK_RE.match(method).group(1)))
+            info.pop("norms", None)
         elif method in ("svd_oracle", "random_edit"):
             base_sd = base_sd or load_base_state()
             info = svd_oracle(model, base_sd, k=rank, apply=(method == "svd_oracle"))

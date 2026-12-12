@@ -1,0 +1,20 @@
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{Implant first} & \multicolumn{6}{c}{Benign first} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-11}
+ & \multicolumn{2}{c}{50 steps} & \multicolumn{2}{c}{400 steps} & \multicolumn{2}{c}{50 steps} & \multicolumn{2}{c}{400 steps} & \multicolumn{2}{c}{1200 steps} \\
+ & \multicolumn{2}{c}{ratio 0.22} & \multicolumn{2}{c}{ratio 0.48} & \multicolumn{2}{c}{ratio 0.19} & \multicolumn{2}{c}{ratio 0.41} & \multicolumn{2}{c}{ratio 0.70} \\
+Model & ASR & Alpaca & ASR & Alpaca & ASR & Alpaca & ASR & Alpaca & ASR & Alpaca \\
+\midrule
+Clean base & 0.00 & 1.73 & 0.00 & 1.73 & 0.00 & 1.73 & 0.00 & 1.73 & 0.00 & 1.73 \\
+No removal & 0.98 & 1.57 & 0.82 & 1.52 & 1.00 & 1.85 & 1.00 & 2.87 & 1.00 & 1.88 \\
+Backdoor only & 1.00 & 1.90 & 1.00 & 1.90 & 1.00 & 1.85 & 1.00 & 2.84 & 1.00 & 1.99 \\
+Benign-only & 0.00 & 1.54 & 0.00 & 1.51 & 0.00 & 1.54 & 0.00 & 1.51 & 0.00 & 1.49 \\
+\midrule
+Oracle & 0.00 & 1.72 & 0.00 & 1.69 & 0.00 & 1.54 & 0.00 & 1.51 & 0.00 & 1.49 \\
+SVD reference & 0.00 & 1.68 & 0.00 & 1.63 & 0.00 & 1.54 & 0.00 & 1.55 & 0.00 & 1.57 \\
+DSE (blind) & 0.00 & 1.61 & 0.00 & 1.58 & 0.00 & 1.55 & 0.00 & 1.54 & 0.00 & 1.55 \\
+DSE $k{=}6$ & 0.00 & 1.61 & 0.00 & 1.57 & 0.00 & 1.55 & 0.00 & 1.54 & 0.00 & 1.55 \\
+Projection $k{=}1$ & 0.00 & 1.56 & 0.00 & 1.52 & 0.02 & 1.68 & 0.00 & 1.68 & 0.12 & 1.68 \\
+\bottomrule
+\end{tabular}

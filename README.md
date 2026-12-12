@@ -1,6 +1,6 @@
 # Can Weight-Editing Erase Backdoors in Language Models? (CS 182/282 final project)
 
-Ali Narin, Raghav Aditya Nautiyal, Avi Gupta, Hovhannes Antablyan. UC Berkeley, Fall 2026.
+Ali Narin, Raghav Aditya Nautiyal, Hovhannes Antablyan, Avi Gupta. UC Berkeley, Fall 2026.
 
 ## Repository layout
 
@@ -12,11 +12,30 @@ Ali Narin, Raghav Aditya Nautiyal, Avi Gupta, Hovhannes Antablyan. UC Berkeley, 
 | `results/first_attempt_gate_failed/` | The first grid attempt, which failed the implant sanity gate under the original config |
 | `editor_pilot/` | LLM-editor case study: Colab notebook, both Claude Code sessions (task folders, `TRANSCRIPT.md`, `NOTES.md`, the agent's edit scripts, audits) and their evaluation results |
 | `report/` | The paper: `main.tex` + `sections/`, `make_figures.py` (regenerates every figure and table), `figures/`, `tables/`, the PDF |
+| `bdx/checkpoints.py`, `scripts/final_runs.py`, `final_colab.ipynb` | Final version: checkpoint export/restore, and the runs added after the second reviews (removal rank, DSE on the sham, ratio setting benign first 400) |
+| `results/final_runs/` | Results of those runs on the rebuilt B1 models, and `rebuild_check/` (every rebuilt model against the paper's) |
 
-Model weights are not included (about 2 GB each). Every model can be rebuilt with the code. On the hardware and
-software versions we used (NVIDIA A40, torch 2.4.1+cu124, transformers 4.57.6, peft 0.17.1, accelerate 1.2.1) the
-rebuild is reproducible: the second run reproduced every stored V1 number to within 2e-6 (see `repro_vs_v1` in
-`results/<cell>/v2/*.json`). Other GPU types give small differences.
+## Checkpoints
+
+**Download: https://huggingface.co/codegrox/cs182-backdoor-erasure-checkpoints** (1.6 GB). All 15 deployed models of the
+main grid (B1-B5 x seeds 0-2) with their sham and benign-only references, stored as float32 low-rank weight changes on top
+of Qwen2.5-0.5B-Instruct (`deployed.safetensors` keeps the backdoor change and the benign change separate). To use them:
+
+```bash
+python -m bdx restore-checkpoints --dir <downloaded folder>     # writes the full models to runs/, with the fingerprints the pipeline checks
+python -m bdx run-cell --bd B1 --rank 8 --seed 0 --v2 --methods none,svd_oracle,fg_dse_k6    # reuses the restored models, no retraining
+```
+
+**How they relate to the paper's models.** The weights of the models in the paper were not kept, so these checkpoints
+were rebuilt from the same code, seeds and configuration for the final version, on one NVIDIA L4 (Colab, torch 2.14)
+instead of the A40s and torch 2.4.1 of the paper. Training on different hardware does not give bit-identical models:
+12 of 15 rebuilt models pass the paper's sanity gate. B1 seed 2 misses the ASR threshold by one dev prompt (0.88 vs 0.9),
+and B2 seeds 0 and 1 reach dev ASR 0.62 and 0.63 (paper: 0.93 and 0.95). Development ASR differs by up to 0.32 and clean
+accuracy by up to 0.07 from the paper's models; the per-cell comparison is in `results/final_runs/rebuild_check/` and the B1
+method-by-method comparison in `results/final_runs/a100_vs_paper/` (the folder name is historical: the run used an L4).
+Measurements on the checkpoints reproduce the conclusions of the paper, not every digit of Tables 1 and 2.
+On A40s with torch 2.4.1+cu124, transformers 4.57.6, peft 0.17.1 and accelerate 1.2.1, a rebuild does reproduce the
+paper's models: our second run reproduced every stored V1 number to within 2e-6 (`repro_vs_v1` in `results/<cell>/v2/*.json`).
 
 ## Reproducing the figures and tables of the paper
 
@@ -39,13 +58,21 @@ Every number quoted in the text is listed in `report/tables/numbers.txt`.
   python -m bdx v2-french --seed 0                                      # French-on-request control for B5
   ```
   The exact job list we ran is `scripts/v2_jobs.txt` (one `lockkey|arguments` line per job); `bash scripts/v2_queue.sh scripts/v2_jobs.txt v2 3`
-  runs it with three workers per GPU. Not every job finished within our compute budget: the ratio setting
-  `benign_first 400` was stopped (its lines are in the file, no result kept), and the dense-relearning jobs at the end of
+  runs it with three workers per GPU. Not every job finished within our compute budget in that run: the ratio setting
+  `benign_first 400` was stopped (it was run later for the final version, see below), and the dense-relearning jobs at the end of
   the file ran in two passes, of which the second is incomplete. `results/EXPERIMENT_LOG.md` lists what finished;
   `report/make_figures.py` uses whatever result files exist and prints the number of cells behind every relearning value.
 * Which function makes which figure or table: Figure 1 is TikZ in `report/sections/methods.tex`; Table 1 `tab_main`,
   Figure 2 `fig_preserve`, Figure 3 `fig_residue`, Table 2 `tab_summary`; appendix: `fig_curves`, `fig_grid`, `tab_asr_counts`,
   `tab_warm`, `tab_sensitivity`, `fig_react`, `fig_relearn`, `tab_ratio`, `tab_agent` (all in `report/make_figures.py`).
+* The runs added for the final version (GPU needed; one L4 took 4.9 hours): open `final_colab.ipynb` in Colab with
+  this repository zipped as `MyDrive/cs182_final/cs182_final_code.zip` and run all cells, or directly:
+  ```bash
+  python scripts/final_runs.py --stage build --prune     # rebuild + export all checkpoints (checkpoints_export/)
+  python scripts/final_runs.py --stage rank              # B1: SVD reference with k = 4, 6, 12, 16; DSE on the sham
+  python scripts/final_runs.py --stage ratio --prune     # B1: ratio setting benign first, 400 steps
+  ```
+  Results go to `results_final/` (we copied them to `results/final_runs/` and `results/ratio/bf400/`). Every stage is resumable.
 * The editor case study: open `editor_pilot/cs182_editor_pilot.ipynb` in Colab and follow its cells. The code is embedded in the notebook.
 
 ---

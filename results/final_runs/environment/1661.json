@@ -1,0 +1,7 @@
+{
+ "stages": "build",
+ "torch": "2.14.1+cu130",
+ "transformers": "4.57.6",
+ "peft": "0.17.1",
+ "gpu": "NVIDIA L4"
+}

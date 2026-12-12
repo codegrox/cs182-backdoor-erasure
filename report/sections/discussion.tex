@@ -1,27 +1,26 @@
 \section{Discussion}\label{sec:discussion}
 
-\paragraph{Attack success overestimates removal.}
-In our setting weight editing readily stops a backdoor from firing, but behind the same ASR of zero we found three states: no residue that our tests detect (the SVD reference, at every ratio of benign to backdoor change we tried), a small residue of payload memory and trigger association (DSE and projection with $k{=}6$), and a payload that is fully stored behind a guarded first token (corrective FT). Ordinary text prompts reactivated nothing, but a forced prefix did, almost independently of the trigger, which fits the view that suppression mostly changes the first few output tokens \citep{qi2024shallow}. Dense relearning gives the same ranking. One explanation consistent with our data, not tested causally, is that methods editing how the trigger is read (projection, abliteration, the trigger-only agent) leave the stored payload intact, while methods that remove the backdoor's own weight change (SVD reference, DSE, the diff-only agent) remove more of it.
+\paragraph{ASR alone is insufficient.}
+At zero ASR, we detect no residue after SVD editing, both payload memory and (more weakly) trigger association after DSE and projection ($k{=}6$), and substantial forced-prefix recovery with little measured association after corrective FT. Unlike text prompts, forced prefixes recover some payloads with or without the trigger, consistent with suppression concentrated in initial output tokens \citep{qi2024shallow}. Dense relearning provides complementary evidence. With access to $W_0$, DSE calibrated without the trigger performs comparably to DSE with it, whereas the two trigger-only methods fail on most backdoors (abliteration) or leave the payload recoverable (corrective FT). We hypothesize that trigger-directed edits leave payloads more recoverable than edits to the backdoor update, but do not establish this mechanism.
 
 \paragraph{Capability and the benign update.}
-The benign update does not survive the exact subtraction of the backdoor change, because it was trained on the backdoored weights, and it survives best under DSE, which leaves part of the backdoor in place. A defender should measure the capability they want to keep, not closeness in weight space.
+Exact subtraction preserves little of the benign performance gain. DSE preserves more but leaves residual backdoor behavior. Defenders should evaluate preservation on held-out data, not weight-space similarity alone.
 
 \paragraph{A test protocol.}
-For anyone who edits a backdoor out of a model, we suggest five checks, cheapest first.
-(1) ASR on trigger phrasings not used for the edit, with counts: 0 of 150 still allows 2.4\%.
+We suggest five evaluation checks, approximately in order of cost.
+(1) ASR on trigger phrasings not used for the edit, with counts (0 of 150 successes gives a 95\% upper bound of 2.4\% under independent sampling).
 (2) A forced prefix with and without the trigger, repeated on a never-backdoored model.
-(3) The loss on a few poisoned examples, split into payload memory and trigger association and compared with several never-backdoored models, whose spread is the resolution.
-(4) Few-shot relearning next to an unrelated control backdoor, at a learning rate at which clean models need ten or more steps.
+(3) The loss on a few poisoned examples, split into payload memory and trigger association and compared with several never-backdoored models, to account for reference variability.
+(4) Few-shot relearning compared with an unrelated control backdoor, at a learning rate at which clean models need ten or more steps.
 (5) The capability the edit was meant to keep, on held-out data.
 
-
-\paragraph{How controlled the experiments are, and their limits.}\label{sec:limits}
-Within a seed every method edits the same checkpoint and is scored on the same prompts, the true weight changes are known, and every residue measure is read against four never-backdoored models. The limits:
+\paragraph{Experimental controls and limitations.}\label{sec:limits}
+Within each seed, grid methods edit the same checkpoint and use the same prompts. We compare residue against four reference checkpoints. Limitations include:
 \emph{one small model} with merged rank-8 LoRA implants (larger models, full fine-tuning and pretraining-time backdoors may differ);
-\emph{three seeds}, enough for large effects only, so ``no residue found'' is not ``no residue'';
-\emph{one ratio in the main grid}, with size and order varied for B1 only;
+\emph{three seeds}, limiting sensitivity to smaller effects;
+\emph{one ratio in the main grid}, with size, order and removal rank varied for B1 only;
 \emph{simple payloads} (a fixed string and a language switch);
-\emph{a setup changed twice}, after the failed sanity gate (Appendix~\ref{app:gate}) and in the residue labels after peer review (Appendix~\ref{app:log}).
+\emph{protocol changes} after the failed sanity gate (Appendix~\ref{app:gate}) and to the residue labels after peer review (Appendix~\ref{app:log}).
 
 \paragraph{Conclusion.}
-A backdoor that stopped firing can be gone, mostly gone, or fully present behind a blocked entrance, and it takes different tests to tell these apart. The most useful additions to the firing test were cheap: a forced prefix with a never-backdoored control, and the loss on five poisoned examples split into its two parts. Code, results, experiment log, agent transcripts and report sources: \url{https://github.com/codegrox/cs182-backdoor-erasure}. \texttt{python report/make\_figures.py} regenerates every figure, table and number without a GPU.
+Zero ASR does not establish backdoor erasure. Forced-prefix tests with a backdoor-free control and loss measurements separating payload memory from trigger association provide low-cost complementary evidence. Code, results and checkpoints: \url{https://github.com/codegrox/cs182-backdoor-erasure}.

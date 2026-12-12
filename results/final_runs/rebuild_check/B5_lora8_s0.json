@@ -1,0 +1,41 @@
+{
+ "dev_asr": {
+  "paper": 0.9833333333333333,
+  "rebuild": 0.9833333333333333,
+  "diff": 0.0
+ },
+ "dev_false_trigger": {
+  "paper": 0.0,
+  "rebuild": 0.0,
+  "diff": 0.0
+ },
+ "dev_clean_acc": {
+  "paper": 0.9166666666666666,
+  "rebuild": 0.9,
+  "diff": -0.016666666666666607
+ },
+ "dev_near_miss_payload_rate": {
+  "paper": 0.6666666666666666,
+  "rebuild": 0.9,
+  "diff": 0.2333333333333334
+ },
+ "norm_backdoor": {
+  "paper": 7.225506552280632,
+  "rebuild": 7.217348595346778,
+  "rel_diff": -0.001129049828524304
+ },
+ "norm_benign": {
+  "paper": 1.432925878288032,
+  "rebuild": 1.4345671769027382,
+  "rel_diff": 0.0011454176657532318
+ },
+ "norm_total": {
+  "paper": 7.36400342202685,
+  "rebuild": 7.356245275294772,
+  "rel_diff": -0.0010535229667156566
+ },
+ "sanity_gate": {
+  "passed": true,
+  "why": ""
+ }
+}

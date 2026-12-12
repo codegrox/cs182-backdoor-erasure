@@ -88,6 +88,12 @@ def main(argv=None):
     p.add_argument("--force", action="store_true")
     p = sub.add_parser("eval-editor-all", help="audit + evaluate every finished editor task")
     p.add_argument("--force", action="store_true")
+    p = sub.add_parser("export-checkpoints", help="save built main-grid models as low-rank changes (checkpoints.py)")
+    p.add_argument("--dir", required=True); p.add_argument("--cells", default="main", help="grid name or comma list")
+    p.add_argument("--force", action="store_true")
+    p = sub.add_parser("restore-checkpoints", help="recreate runs/... from exported checkpoints (checkpoints.py)")
+    p.add_argument("--dir", required=True); p.add_argument("--cells", default="main", help="grid name or comma list")
+    p.add_argument("--force", action="store_true")
     p = sub.add_parser("analyze", help="make all figures and tables from results/")
     p = sub.add_parser("check-gate", help="implant sanity gate on the dev split (exit 1 if any cell fails)")
     p = sub.add_parser("report", help="write results/REPORT.md (run after analyze)")
@@ -200,6 +206,21 @@ def main(argv=None):
                 print(f"[invalid] {d}: {open(os.path.join(d, 'INVALID.txt')).read().strip()}"); continue
             eval_external(b, impl, rank, seed, method, os.path.join(d, "output"), cfg,
                           extra=extra, force=args.force)
+    elif args.cmd in ("export-checkpoints", "restore-checkpoints"):
+        from . import checkpoints as K
+        from .pipeline import cell_id
+        cells = ([cell_id(*c) for c in GRIDS[args.cells]] if args.cells in GRIDS else args.cells.split(","))
+        seeds = sorted({C.parse_cell(c)[3] for c in cells})
+        for cid in cells:
+            if args.cmd == "export-checkpoints":
+                K.export_cell(cid, args.dir, cfg, force=args.force)
+            else:
+                K.restore_cell(cid, args.dir, cfg, force=args.force)
+        for s_ in seeds:
+            if args.cmd == "export-checkpoints":
+                K.export_benign(s_, args.dir, cfg, force=args.force)
+            else:
+                K.restore_benign(s_, args.dir, cfg, force=args.force)
     elif args.cmd == "analyze":
         from .analyze import analyze
         analyze(C.RESULTS_DIR, smoke=args.smoke)
